@@ -7,6 +7,8 @@ import Admin from './components/Admin.jsx';
 import Editor from './components/Editor.jsx';
 import ArchivePage from './components/Archive.jsx';
 import { HelpModal } from './components/Help.jsx';
+import AppOffer from './components/AppOffer.jsx';
+import { offerDone, offerFits } from './lib/desktop.js';
 import { getPrefs } from './lib/prefs.js';
 import { loadCustomFonts } from './lib/fonts.js';
 import { useUiTheme } from './lib/uitheme.js';
@@ -19,6 +21,7 @@ export default function App() {
   const [screen, setScreen] = useState({ name: 'home' });
   const [helpOpen, setHelpOpen] = useState(false);
   const [offline, setOffline] = useState('');
+  const [offer, setOffer] = useState(false);
   useUiTheme();
 
   const tryRestore = () => {
@@ -36,6 +39,12 @@ export default function App() {
   }, [session]);
 
   useEffect(() => { if (session && !session.pending) loadCustomFonts(); }, [session?.id, session?.pending]);
+
+  useEffect(() => {
+    if (!session || session.pending || !offerFits()) return;
+    const t = setTimeout(() => { setOffer(true); offerDone(); }, 1500);
+    return () => clearTimeout(t);
+  }, [session?.id, session?.pending]);
 
   if (session === undefined) return <div className="login-wrap" />;
   const onLogin = (s) => { setSession(s); if (!s.pending && getPrefs().autoHelp) setHelpOpen(true); };
@@ -85,6 +94,7 @@ export default function App() {
     <>
       {page}
       {helpOpen && <HelpModal role={session.role} onClose={() => setHelpOpen(false)} />}
+      {offer && <AppOffer onClose={() => setOffer(false)} />}
     </>
   );
 }

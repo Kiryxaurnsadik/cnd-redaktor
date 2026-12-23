@@ -1,13 +1,14 @@
 // Если крадёте, то крадите ради реально хороших людей
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Settings, X } from 'lucide-react';
+import { Download, Settings, X } from 'lucide-react';
 import { usePrefs } from '../lib/prefs.js';
 import { getThemeChoice, setThemeChoice } from '../lib/theme.js';
 import { UI_ACCENTS, UI_BG_GRADIENTS, UI_FONTS } from '../lib/uitheme.js';
 import { CONTROL_MODES } from '../lib/controls.js';
 import { compressImage } from '../lib/util.js';
 import '../lib/fonts.js';
+import { appUrl, inDesktopApp } from '../lib/desktop.js';
 
 function Toggle({ checked, onChange, title, hint }) {
   return (
@@ -106,6 +107,7 @@ export function UserSettingsModal({ onClose }) {
           </div>
         </div>
         <div className="row" style={{ marginTop: 18, justifyContent: 'flex-end' }}>
+          {!inDesktopApp() && <a className="app-offer-dl" style={{ marginRight: 'auto', background: 'transparent', color: 'var(--brand)' }} href={appUrl()} target="_blank" rel="noopener"><Download size={16} /> Приложение для Windows</a>}
           <button className="primary" onClick={onClose}>Готово</button>
         </div>
       </div>
