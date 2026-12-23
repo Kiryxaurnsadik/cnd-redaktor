@@ -3,7 +3,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Bug, ChevronLeft, Download, Redo2, Undo2 } from 'lucide-react';
 import { clipEnd, findClip, tlDuration, tlOf } from '../../lib/video/model.js';
 import { createEngine } from '../../lib/video/engine.js';
-import { addBlobMedia, getAssets, importFile, persistStorage, saveProject } from '../../lib/video/media.js';
+import { addBlobMedia, getAssets, importFile, logoMedia, persistStorage, saveProject } from '../../lib/video/media.js';
+import { AI_STYLES } from '../../lib/video/ai.js';
+import { buildPlan } from '../../lib/video/aibuild.js';
 import {
   addAdjust, addMedia, addShape, addText, copyClips, deleteClips, detachAudio, duplicateClips, insertFreeze, pasteClips, selectAll, splitAt,
 } from '../../lib/video/ops.js';
@@ -209,6 +211,50 @@ export default function Workspace({ project, onBack, session }) {
       const s = SFX_LIST.find((x) => x.key === key);
       const blob = await renderSfx(key);
       await this.addMediaBlob(blob, s.label, 'audio', at || { t: now() });
+    },
+    async aiBuild(src, o = {}) {
+      const plan = structuredClone(src);
+      const st = AI_STYLES[o.style] || AI_STYLES.breaking;
+      const made = [];
+      const have = (f) => pRef.current.media.find(f) || made.find(f) || null;
+      const mk = async (blob, name, kind, extra) => { const m = await addBlobMedia(blob, name, kind, extra); made.push(m); return m; };
+      const voices = [];
+      for (let i = 0; i < (o.voiceBlobs || []).length; i++) {
+        const b = o.voiceBlobs[i];
+        const m = b ? await mk(b, `Голос ИИ ${i + 1}`, 'audio') : null;
+        if (m && plan.scenes[i]) plan.scenes[i].dur = Math.max(plan.scenes[i].dur, Math.round(((m.dur || 0) + 0.8) * 10) / 10);
+        voices.push(m);
+      }
+      const sfx = {};
+      if (o.sfx) {
+        const keys = new Set([st.open, 'whoosh']);
+        for (const sc of plan.scenes) { if (sc.kind === 'list') keys.add('pop'); if (sc.kind === 'fact') keys.add('ding'); }
+        for (const key of keys) {
+          const s = SFX_LIST.find((x) => x.key === key);
+          if (s) sfx[key] = have((m) => m.sfxKey === key) || await mk(await renderSfx(key), s.label, 'audio', { sfxKey: key });
+        }
+      }
+      let music = null;
+      const mkey = o.music ? (plan.music && plan.music !== 'none' ? plan.music : st.music) : null;
+      if (mkey) {
+        const s = SFX_LIST.find((x) => x.key === mkey);
+        if (s) music = have((m) => m.sfxKey === mkey) || await mk(await renderSfx(mkey), s.label, 'audio', { sfxKey: mkey });
+      }
+      let logo = null;
+      if (plan.scenes.some((sc) => sc.kind === 'outro')) {
+        logo = have((m) => m.logoKey === 'iconWhite');
+        if (!logo) { logo = { ...(await logoMedia('iconWhite')), logoKey: 'iconWhite' }; made.push(logo); }
+      }
+      let res = null;
+      commit((p) => {
+        for (const m of made) if (!p.media.some((x) => x.id === m.id)) p.media.push(m);
+        res = buildPlan(p, plan, { style: o.style, voices, sfx, music, logo });
+      });
+      made.forEach((m) => loadAssets(m.id));
+      if (!res) return null;
+      setSel([]);
+      engine?.seek(res.start);
+      return { ...res, plan };
     },
     split() {
       let made = [];

@@ -1,7 +1,7 @@
 // Если крадёте, то крадите ради реально хороших людей
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeftRight, AudioLines, Film, Image, LayoutTemplate, Music, Palette, Play, Plus, ScreenShare, Shapes, SlidersHorizontal, Sparkles, Square, Trash2, Type, Upload, Wand2,
+  ArrowLeftRight, AudioLines, Bot, Film, Image, LayoutTemplate, Music, Palette, Play, Plus, ScreenShare, Shapes, SlidersHorizontal, Sparkles, Square, Trash2, Type, Upload, Wand2,
 } from 'lucide-react';
 import { fmtShort, usedMedia } from '../../lib/video/model.js';
 import { FILTERS, FX, SHAPE_PRESETS, TEXT_PRESETS, TRANSITIONS } from '../../lib/video/presets.js';
@@ -9,6 +9,7 @@ import { TITLES } from '../../lib/video/titles.js';
 import { SFX_LIST, playSfx, stopSfx } from '../../lib/video/sfx.js';
 import { LOGOS, libraryDelete, libraryList, logoMedia } from '../../lib/video/media.js';
 import Recorder from './Recorder.jsx';
+import AiPanel from './AiPanel.jsx';
 
 const TABS = [
   { key: 'media', label: 'Медиа', icon: Film },
@@ -19,6 +20,7 @@ const TABS = [
   { key: 'fx', label: 'Эффекты', icon: Sparkles },
   { key: 'filters', label: 'Фильтры', icon: Palette },
   { key: 'shapes', label: 'Фигуры', icon: Shapes },
+  { key: 'ai', label: 'ИИ · бета', icon: Bot },
 ];
 
 const drag = (item) => ({
@@ -169,6 +171,7 @@ export default function Library({ ed }) {
           </>
         )}
         {tab === 'sounds' && <SoundsTab ed={ed} />}
+        {tab === 'ai' && <AiPanel ed={ed} />}
         {tab === 'trans' && (
           <>
             <p className="muted small">Выберите клип и нажмите переход или перетащите его на клип. Переход встаёт в начало клипа.</p>

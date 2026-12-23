@@ -256,7 +256,8 @@ export async function importFile(file, onStep) {
 }
 
 export async function addBlobMedia(blob, name, kind, extra = {}) {
-  const file = new File([blob], `${name}.${kind === 'audio' ? 'wav' : 'png'}`, { type: blob.type });
+  const ext = kind === 'audio' ? 'wav' : kind === 'video' ? 'mp4' : 'png';
+  const file = new File([blob], `${name}.${ext}`, { type: blob.type });
   const meta = await importFile(file);
   return { ...meta, name, ...extra };
 }

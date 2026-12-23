@@ -266,3 +266,34 @@ input.ve-num { width: 84px; cursor: text; }
   .ve-fmt { grid-template-columns: repeat(3, 1fr); }
   .ve-aspects { grid-template-columns: repeat(2, 1fr); }
 }
+
+.ve-ai { display: flex; flex-direction: column; gap: 6px; }
+.ve-ai h4 { display: flex; align-items: center; gap: 6px; margin: 16px 0 2px; }
+.ve-ai p { margin: 0; }
+.ve-ai textarea { resize: vertical; min-height: 64px; font-size: 13px; line-height: 1.4; }
+.ve-ai input { font-size: 13px; }
+.ve-ai .ve-field { grid-template-columns: 74px minmax(0, 1fr); margin: 1px 0; }
+.ve-ai button { justify-content: center; }
+.ve-ai-head { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.ve-ai-go { margin-top: 4px; }
+.ve-ai-status { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--panel-2); font-size: 12.5px; }
+.ve-ai-status .ve-spin { width: 16px; height: 16px; border-width: 2px; flex: none; }
+.ve-ai-note { display: flex; gap: 6px; align-items: flex-start; padding: 8px 10px; border-radius: 10px; font-size: 12.5px; line-height: 1.35; }
+.ve-ai-note svg { flex: none; margin-top: 1px; }
+.ve-ai-note.ok { background: color-mix(in srgb, var(--ok, #22c55e) 14%, transparent); color: var(--text); }
+.ve-ai-note.bad { background: color-mix(in srgb, var(--danger, #ef4444) 16%, transparent); color: var(--text); }
+.ve-ai-ok { color: var(--ok, #22c55e); display: inline-flex; gap: 4px; align-items: center; }
+.ve-ai-bad { color: var(--danger, #ef4444); display: inline-flex; gap: 4px; align-items: flex-start; }
+.ve-ai-bad svg { flex: none; margin-top: 2px; }
+.ve-ai-label { font-size: 12px; color: var(--muted); margin-top: 6px; display: flex; gap: 6px; align-items: baseline; }
+.ve-ai-label a { color: var(--brand); font-size: 11.5px; }
+.ve-ai-key { gap: 6px; }
+.ve-ai-key input { flex: 1; min-width: 0; }
+.ve-ai-key button { flex: none; padding: 6px 10px; font-size: 12px; }
+.ve-ai-plan, .ve-ai-more { border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; font-size: 12.5px; }
+.ve-ai-plan summary, .ve-ai-more summary { cursor: pointer; color: var(--muted); }
+.ve-ai-plan ol { margin: 6px 0 2px; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; }
+.ve-ai-plan li span { color: var(--muted); }
+.ve-ai-more { display: flex; flex-direction: column; gap: 4px; }
+.ve-ai-more[open] { padding-bottom: 10px; }
+
