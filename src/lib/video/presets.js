@@ -159,8 +159,36 @@ export const BLENDS = {
 export const MASKS = { none: 'Без маски', circle: 'Круг', round: 'Скруглённый', heart: 'Сердце', star: 'Звезда', hex: 'Шестиугольник', diamond: 'Ромб', arch: 'Арка' };
 
 export const VOICES = {
-  none: 'Без эффекта', tel: 'Телефон', radio: 'Рация', robot: 'Робот', echo: 'Эхо', hall: 'Большой зал', mega: 'Мегафон', under: 'Под водой', deep: 'Басы', bright: 'Звонкий',
+  none: 'Без эффекта', clean: 'Чистый голос', tel: 'Телефон', radio: 'Рация', robot: 'Робот', echo: 'Эхо', hall: 'Большой зал', mega: 'Мегафон', under: 'Под водой', deep: 'Басы', bright: 'Звонкий',
 };
+
+export const BG_FILLS = { none: 'Нет', blur: 'Размытие', dark: 'Тёмное размытие', color: 'Цвет' };
+
+export const LAYOUTS = {
+  lr: { label: 'Рядом', n: 2, cells: [[0, 0, 0.5, 1], [0.5, 0, 0.5, 1]] },
+  tb: { label: 'Сверху и снизу', n: 2, cells: [[0, 0, 1, 0.5], [0, 0.5, 1, 0.5]] },
+  pip: { label: 'Картинка в картинке', n: 2, cells: [[0, 0, 1, 1], [0.64, 0.06, 0.32, 0.32]] },
+  three: { label: 'Три в ряд', n: 3, cells: [[0, 0, 1 / 3, 1], [1 / 3, 0, 1 / 3, 1], [2 / 3, 0, 1 / 3, 1]] },
+  big: { label: 'Один большой', n: 3, cells: [[0, 0, 0.66, 1], [0.66, 0, 0.34, 0.5], [0.66, 0.5, 0.34, 0.5]] },
+  grid: { label: 'Сетка 2×2', n: 4, cells: [[0, 0, 0.5, 0.5], [0.5, 0, 0.5, 0.5], [0, 0.5, 0.5, 0.5], [0.5, 0.5, 0.5, 0.5]] },
+};
+
+export const STICKERS = [
+  { cat: 'Реакции', list: ['😂', '😍', '😮', '😢', '😡', '🤯', '🥳', '😎', '🤔', '🙈', '👀', '💀'] },
+  { cat: 'Жесты', list: ['👍', '👎', '👏', '🙌', '🤝', '✌️', '👉', '👈', '👆', '👇', '💪', '🫡'] },
+  { cat: 'Знаки', list: ['❤️', '🔥', '⭐', '✨', '💯', '❗', '❓', '✅', '❌', '⚡', '💥', '🎯'] },
+  { cat: 'Новости', list: ['📰', '🎤', '📺', '📷', '🎥', '📢', '🚨', '🚓', '🚑', '🏛️', '💰', '🏆'] },
+  { cat: 'Праздник', list: ['🎉', '🎊', '🎁', '🎂', '🎈', '🍾', '🎆', '🌟', '🎄', '🎃', '💐', '🕺'] },
+];
+export const STICKER_LOOPS = { float: 'Покачивание', pulse: 'Пульс', swing: 'Маятник', hop: 'Подпрыгивание', spin: 'Вращение', heartbeat: 'Сердцебиение', none: 'Без движения' };
+export const WORD_STICKERS = [
+  { key: 'sub', label: 'ПОДПИШИСЬ', o: { text: '🔔 ПОДПИШИСЬ', bgOn: true, bgColor: '#E53935', bgRadius: 40, bgPad: 22, size: 54, font: 'Montserrat' }, loop: 'pulse' },
+  { key: 'like', label: 'ЛАЙК', o: { text: '👍 ЛАЙК', bgOn: true, bgColor: '#0B7CFC', bgRadius: 40, bgPad: 22, size: 54, font: 'Montserrat' }, loop: 'hop' },
+  { key: 'new', label: 'НОВОЕ', o: { text: 'NEW', bgOn: true, bgColor: '#FFD400', color: '#111111', bgRadius: 10, bgPad: 16, size: 60, font: 'Russo One', bold: false }, loop: 'swing' },
+  { key: 'live', label: 'В ЭФИРЕ', o: { text: '● В ЭФИРЕ', bgOn: true, bgColor: '#E53935', bgRadius: 8, bgPad: 16, size: 44, font: 'Inter' }, loop: 'blink' },
+  { key: 'wow', label: 'ВАУ!', o: { text: 'ВАУ!', size: 130, font: 'Days One', bold: false, color: '#FFD400', stroke: '#E53935', strokeW: 8 }, loop: 'heartbeat' },
+  { key: 'omg', label: 'ЧТО?!', o: { text: 'ЧТО?!', size: 120, font: 'Rubik Mono One', bold: false, color: '#FFFFFF', stroke: '#111111', strokeW: 8 }, loop: 'shake' },
+];
 
 export const SHAPES = { rect: 'Прямоугольник', round: 'Скруглённый', ellipse: 'Круг', triangle: 'Треугольник', star: 'Звезда', diamond: 'Ромб', arrow: 'Стрелка', line: 'Линия', heart: 'Сердце', bubble: 'Реплика' };
 

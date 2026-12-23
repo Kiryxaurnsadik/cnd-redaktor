@@ -331,3 +331,34 @@ export async function geminiSpeech(s, { text, voice = 'Charon', style = '', sign
   const rate = Number((String(a.mime_type || '').match(/rate=(\d+)/) || [])[1]) || 24000;
   return pcmWav(bytes, rate);
 }
+
+const CAP_SCHEMA = {
+  type: 'object',
+  properties: { segments: { type: 'array', items: { type: 'object', properties: { start: { type: 'number' }, end: { type: 'number' }, text: { type: 'string' } }, required: ['start', 'end', 'text'] } } },
+  required: ['segments'],
+};
+
+const blobB64 = (blob) => new Promise((res, rej) => {
+  const r = new FileReader();
+  r.onload = () => res(String(r.result).split(',')[1] || '');
+  r.onerror = () => rej(new Error('Не удалось прочитать звук'));
+  r.readAsDataURL(blob);
+});
+
+export async function geminiCaptions(s, { wav, signal }) {
+  need(s.gemini, 'Gemini');
+  if (wav.size > 19 * 1024 * 1024) throw new Error('Звук слишком длинный для одного запроса. Выберите клип покороче 9 минут.');
+  const text = 'Распознай речь в этой записи и разбей её на короткие субтитры: 2–7 слов в каждом, по смыслу и паузам. '
+    + 'Для каждого субтитра дай время начала и конца в секундах от начала записи (дробные числа) и точный текст на языке речи с пунктуацией. '
+    + 'Не придумывай слова, которых нет. Если речи нет, верни пустой список.';
+  const body = {
+    model: s.textModel, store: false,
+    input: [{ type: 'text', text }, { type: 'audio', mime_type: 'audio/wav', data: await blobB64(wav) }],
+    response_format: { type: 'text', mime_type: 'application/json', schema: CAP_SCHEMA },
+  };
+  const j = await call(`${GEM}/interactions`, { headers: gHeaders(s), body, signal, who: 'Gemini' });
+  const txt = outputs(j).filter((c) => c.type === 'text').map((c) => c.text || '').join('') || j?.output_text || '';
+  const list = parseJson(txt).segments;
+  if (!Array.isArray(list)) throw new Error('Gemini прислал субтитры не в том формате. Попробуйте ещё раз.');
+  return list.map((x) => ({ start: Number(x.start) || 0, end: Number(x.end) || 0, text: str(x.text, 200) })).filter((x) => x.text && x.end > x.start);
+}

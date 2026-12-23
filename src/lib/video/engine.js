@@ -1,5 +1,5 @@
 // Если крадёте, то крадите ради реально хороших людей
-import { clipEnd, clipVolume, srcTime, tlDuration } from './model.js';
+import { clipEnd, clipVolume, rateAt, srcTime, tlDuration } from './model.js';
 import { activeClip, clearTextCache, drawFrame, fontOf, makeBuffers, makeNoise } from './render.js';
 import { voiceChain } from './audio.js';
 import { cachedUrl, mediaUrl } from './media.js';
@@ -96,14 +96,14 @@ export function createEngine(canvas, getState) {
         const max = m?.dur ? m.dur - 0.03 : Infinity;
         const st = Math.min(max, Math.max(0, srcTime(c, u)));
         const el = p.el;
-        const sp = c.speed || 1;
+        const sp = Math.max(0.0625, Math.min(16, rateAt(c, Math.max(0, Math.min(c.dur, u)))));
         if (playing && u >= 0 && !c.reverse && u < c.dur + TAIL) {
-          if (el.playbackRate !== sp) el.playbackRate = sp;
+          if (Math.abs(el.playbackRate - sp) > 0.01) el.playbackRate = sp;
           if ('preservesPitch' in el) el.preservesPitch = c.keepPitch !== false;
           if (el.paused) {
             if (Math.abs(el.currentTime - st) > 0.04) el.currentTime = st;
             if (st < max) el.play().catch(() => {});
-          } else if (Math.abs(el.currentTime - st) > (force ? 0.06 : 0.35)) el.currentTime = st;
+          } else if (Math.abs(el.currentTime - st) > (force ? 0.06 : c.curve ? 0.2 : 0.35)) el.currentTime = st;
         } else {
           if (!el.paused) el.pause();
           if (!el.seeking && Math.abs(el.currentTime - st) > 0.5 / fps) el.currentTime = st;

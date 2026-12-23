@@ -2,9 +2,9 @@
 import { useEffect, useRef } from 'react';
 import { AlignCenter, AlignLeft, AlignRight, Bold, ChevronLeft, ChevronRight, FlipHorizontal2, FlipVertical2, Italic, RotateCcw } from 'lucide-react';
 import {
-  ASPECTS, EASE_NAMES, FPS_LIST, clipEnd, delKf, findClip, fitBox, fmtTime, propValue, setKf, setSpeed, tlOf, trimClip,
+  ASPECTS, CURVES, EASE_NAMES, FPS_LIST, clipEnd, curveMap, overlaps, placeClip, delKf, findClip, fitBox, fmtTime, propValue, setKf, setSpeed, tlOf, trimClip,
 } from '../../lib/video/model.js';
-import { ADJ, BLENDS, FILTERS, FX, MASKS, SHAPES, VOICES } from '../../lib/video/presets.js';
+import { ADJ, BG_FILLS, BLENDS, FILTERS, FX, LAYOUTS, MASKS, SHAPES, VOICES } from '../../lib/video/presets.js';
 import { setProp } from '../../lib/video/ops.js';
 import { useFonts } from '../../lib/fonts.js';
 import { Color, Field, KfBtn, Num, Range, Select, Toggle, useEngineTime } from './ui.jsx';
@@ -86,6 +86,16 @@ export default function Inspector({ ed }) {
         <div className="ve-insp-body">
           <h4>Выбрано клипов: {ed.sel.length}</h4>
           <p className="muted small">Перетаскивайте их вместе на таймлайне. Shift или Ctrl + клик добавляет и убирает клипы из выбора.</p>
+          <h4>Разделённый экран</h4>
+          <div className="ve-layouts">
+            {Object.entries(LAYOUTS).map(([k, L]) => (
+              <button key={k} onClick={() => ed.actions.layout(k)} title={`Нужно клипов: ${L.n}`}>
+                <span className="ve-lay">{L.cells.map(([x, y, w, h], i) => <i key={i} style={{ left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%` }} />)}</span>
+                {L.label}
+              </button>
+            ))}
+          </div>
+          <p className="muted small">Видео и фото должны лежать на разных дорожках в одно время. Порядок ячеек — в порядке выбора клипов.</p>
           <div className="row wrap">
             <button onClick={() => ed.actions.duplicate()}>Дублировать</button>
             <button onClick={() => ed.actions.copy()}>Копировать</button>
@@ -130,7 +140,12 @@ export default function Inspector({ ed }) {
         {tab === 'main' && (
           <>
             <Field label="Имя"><input value={c.name || ''} placeholder={m?.name || 'Клип'} onChange={(e) => set('name')(e.target.value)} onKeyDown={(e) => e.stopPropagation()} /></Field>
-            <Field label="Начало"><Num value={c.start} step={0.05} min={0} digits={2} suffix=" с" onChange={(v) => upd((x) => { x.start = Math.max(0, v); }, 'start')} /></Field>
+            <Field label="Начало"><Num value={c.start} step={0.05} min={0} digits={2} suffix=" с" onChange={(v) => ed.commit((p, l) => {
+              const f = findClip(l, c.id); if (!f) return false;
+              const st = Math.max(0, v);
+              if (overlaps(f.tr, st, f.c.dur, f.c.id)) { f.tr.clips = f.tr.clips.filter((x) => x.id !== f.c.id); placeClip(l, f.c, f.tr.id, st); } else f.c.start = st;
+              return undefined;
+            }, `${c.id}:start`)} /></Field>
             <Field label="Длина"><Num value={c.dur} step={0.05} min={0.1} digits={2} suffix=" с" onChange={(v) => upd((x) => { trimClip(x, 'r', v - x.dur, m); }, 'dur')} /></Field>
             {visual && (
               <>
@@ -164,6 +179,17 @@ export default function Inspector({ ed }) {
                   </>}
                   {Object.keys(c.kf || {}).length > 0 && <button onClick={() => upd((x) => { x.kf = {}; })} title="Убрать все ключевые кадры"><RotateCcw size={14} /> Ключи</button>}
                 </div>
+                {(c.type === 'video' || c.type === 'image') && (
+                  <>
+                    <h4>Фон вокруг кадра</h4>
+                    <div className="row wrap">
+                      {Object.entries(BG_FILLS).map(([k, l]) => <button key={k} className={`chip${(c.bgFill?.type || 'none') === k ? ' on' : ''}`} onClick={() => upd((x) => { x.bgFill = k === 'none' ? null : { v: 0.5, color: '#000000', ...(x.bgFill || {}), type: k }; })}>{l}</button>)}
+                    </div>
+                    {(c.bgFill?.type === 'blur' || c.bgFill?.type === 'dark') && <Field label="Размытие"><Range value={c.bgFill.v ?? 0.5} min={0} max={1} step={0.01} fmt={pct} onChange={(v) => upd((x) => { x.bgFill = { ...x.bgFill, v }; }, 'bgv')} /></Field>}
+                    {c.bgFill?.type === 'color' && <Field label="Цвет"><Color value={c.bgFill.color} onChange={(v) => upd((x) => { x.bgFill = { ...x.bgFill, color: v }; }, 'bgc')} /></Field>}
+                    {c.bgFill && <p className="muted small">Закрывает чёрные полосы, если кадр не совпадает с форматом проекта, например горизонтальное видео в вертикальном ролике.</p>}
+                  </>
+                )}
                 {c.type !== 'adjust' && <Field label="Наложение"><Select value={c.blend} onChange={set('blend')} options={BLENDS} /></Field>}
               </>
             )}
@@ -306,6 +332,7 @@ export default function Inspector({ ed }) {
             <Field label="Нарастание"><Num value={c.fadeIn || 0} step={0.05} min={0} max={Math.min(10, c.dur)} digits={2} suffix=" с" onChange={set('fadeIn')} /></Field>
             <Field label="Затухание"><Num value={c.fadeOut || 0} step={0.05} min={0} max={Math.min(10, c.dur)} digits={2} suffix=" с" onChange={set('fadeOut')} /></Field>
             <Field label="Голос"><Select value={c.voice || 'none'} onChange={set('voice')} options={VOICES} /></Field>
+            <button className="ve-aplay" onClick={() => ed.actions.normalize(c.id)}>Выровнять громкость</button>
             <h4>Скорость</h4>
             <div className="row wrap">
               {[0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 4].map((s) => (
@@ -313,6 +340,19 @@ export default function Inspector({ ed }) {
               ))}
             </div>
             <Field label="Точно"><Num value={c.speed || 1} step={0.01} min={0.1} max={8} digits={2} suffix="×" onChange={(v) => upd((x) => setSpeed(x, v, m), 'speed')} /></Field>
+            <h4>Кривая скорости</h4>
+            <div className="ve-curves">
+              {[['none', 'Нет'], ...Object.entries(CURVES).map(([k, v]) => [k, v.label])].map(([k, l]) => (
+                <button key={k} className={(c.curve || 'none') === k ? 'on' : ''} onClick={() => { upd((x) => { x.curve = k === 'none' ? null : k; }); if (k !== 'none') engine?.playRange(c.start, c.start + c.dur, c.start); }}>
+                  <svg viewBox="0 0 40 20" preserveAspectRatio="none">{k === 'none'
+                    ? <line x1="0" y1="10" x2="40" y2="10" stroke="currentColor" strokeWidth="1.5" />
+                    : <polyline fill="none" stroke="currentColor" strokeWidth="1.5" points={Array.from({ length: 21 }, (_, i) => { const a = curveMap(k, i / 20), b = curveMap(k, (i + 1) / 20); const v = Math.min(3.2, (b - a) * 20); return `${i * 2},${18 - v * 5}`; }).join(' ')} />}
+                  </svg>
+                  {l}
+                </button>
+              ))}
+            </div>
+            {c.curve && <p className="muted small">Клип то замедляется, то ускоряется, длина не меняется. Звук ускоряется вместе с видео.</p>}
             <Toggle on={c.reverse} onChange={set('reverse')}>Задом наперёд</Toggle>
             <Toggle on={c.keepPitch !== false} onChange={set('keepPitch')}>Сохранять высоту голоса</Toggle>
             {c.reverse && <p className="muted small">Звук задом наперёд слышен в готовом файле, в предпросмотре он выключен.</p>}

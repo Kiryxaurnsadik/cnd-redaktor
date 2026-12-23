@@ -3,11 +3,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Bug, ChevronLeft, Download, Redo2, Undo2 } from 'lucide-react';
 import { clipEnd, findClip, tlDuration, tlOf } from '../../lib/video/model.js';
 import { createEngine } from '../../lib/video/engine.js';
-import { addBlobMedia, getAssets, importFile, logoMedia, persistStorage, saveProject } from '../../lib/video/media.js';
-import { AI_STYLES } from '../../lib/video/ai.js';
+import { addBlobMedia, getAssets, getBlob, importFile, logoMedia, persistStorage, saveProject } from '../../lib/video/media.js';
+import { decodeRange, encodeWav, mixAudio } from '../../lib/video/audio.js';
+import { addCaptions, phrases, speechParts, timeText } from '../../lib/video/captions.js';
+import { AI_STYLES, aiSettings, geminiCaptions } from '../../lib/video/ai.js';
 import { buildPlan } from '../../lib/video/aibuild.js';
 import {
-  addAdjust, addMedia, addShape, addText, copyClips, deleteClips, detachAudio, duplicateClips, insertFreeze, pasteClips, selectAll, splitAt,
+  addAdjust, addMedia, addShape, addSticker, addText, copyClips, layoutClips, deleteClips, detachAudio, duplicateClips, insertFreeze, pasteClips, selectAll, splitAt,
 } from '../../lib/video/ops.js';
 import { TITLES, addTitle } from '../../lib/video/titles.js';
 import { renderSfx, SFX_LIST } from '../../lib/video/sfx.js';
@@ -209,6 +211,63 @@ export default function Workspace({ project, onBack, session }) {
       setSel([c.id]); setItab(preview ? 'anim' : 'text');
       if (preview && engine) { const d = Math.max(c.textIn?.dur || 0, c.animIn?.dur || 0); const b = c.start + Math.min(c.dur, d + 1.2); engine.playRange(c.start, b, Math.min(b, c.start + d + 0.4)); }
     },
+    addSticker(s, loop, t = now()) {
+      let c = null;
+      commit((p) => { c = addSticker(p, s, t, loop); });
+      setSel([c.id]); setItab('anim');
+      engine?.playRange(c.start, c.start + 1.6, c.start + 0.6);
+    },
+    layout(key) {
+      let n = 0;
+      commit((p) => { n = layoutClips(p, selRef.current, key, mediaRef.current); if (n < 2) return false; return undefined; });
+      flash(n < 2 ? 'Выберите 2–4 видео или фото на разных дорожках (Ctrl + клик)' : `Готово: экран разделён на ${n}`);
+    },
+    async normalize(id = selRef.current[0]) {
+      const c = findClip(tlOf(pRef.current), id)?.c;
+      if (!c || (c.type !== 'video' && c.type !== 'audio')) { flash('Выберите видео или звук'); return; }
+      setBusy('Измеряю громкость…');
+      try {
+        const blob = await getBlob(c.mediaId);
+        const sp = c.speed || 1;
+        const buf = blob && await decodeRange(c.mediaId, blob, c.in, c.in + Math.min(c.dur * sp, 120));
+        if (!buf) throw new Error('В клипе нет звука');
+        let sum = 0, cnt = 0;
+        for (let ch = 0; ch < buf.numberOfChannels; ch++) { const d = buf.getChannelData(ch); for (let i = 0; i < d.length; i += 4) { const x = Math.abs(d[i]); if (x > 0.003) { sum += x * x; cnt++; } } }
+        if (!cnt) throw new Error('Клип почти беззвучный');
+        const rms = Math.sqrt(sum / cnt);
+        const v = Math.round(Math.max(0.2, Math.min(2, 0.16 / rms)) * 100) / 100;
+        commit((p, l) => { const f = findClip(l, id); if (!f) return false; f.c.volume = v; if (f.c.kf) delete f.c.kf.volume; return undefined; });
+        flash(`Громкость выровнена: ${Math.round(v * 100)}%`);
+      } catch (e) { flash(e.message); } finally { setBusy(''); }
+    },
+    async makeCaptions({ method, text, style }) {
+      const l = tlOf(pRef.current);
+      const c = sel1 && (sel1.type === 'video' || sel1.type === 'audio') ? sel1 : null;
+      const from = c ? c.start : 0, to = Math.min(c ? clipEnd(c) : tlDuration(l), from + 540);
+      if (to - from < 0.3) throw new Error('В ролике пока нет звука или видео');
+      setBusy('Слушаю звук ролика…');
+      try {
+        const sub = c ? { ...l, tracks: l.tracks.map((tr) => ({ ...tr, clips: tr.clips.filter((x) => x.id === c.id) })) } : l;
+        const mix = await mixAudio({ tl: sub, from, to, rate: 16000, mediaOf: (id) => mediaRef.current[id], getBlob });
+        const mono = new AudioBuffer({ length: mix.length, numberOfChannels: 1, sampleRate: mix.sampleRate });
+        const a = mix.getChannelData(0), b = mix.getChannelData(1), m = new Float32Array(mix.length);
+        for (let i = 0; i < m.length; i++) m[i] = (a[i] + b[i]) / 2;
+        mono.copyToChannel(m, 0);
+        let segs;
+        if (method === 'gemini') {
+          setBusy('Gemini распознаёт речь… Это может занять минуту');
+          segs = (await geminiCaptions(aiSettings(), { wav: encodeWav(mono) })).map((x) => ({ ...x, start: x.start + from, end: Math.min(to, x.end + from) }));
+          if (!segs.length) throw new Error('Gemini не услышал речь в этом звуке');
+        } else {
+          const list = phrases(text);
+          if (!list.length) throw new Error('Вставьте текст для субтитров');
+          segs = timeText(list, speechParts(mono, from), from, to);
+        }
+        let res = null;
+        commit((p) => { res = addCaptions(p, segs, style); });
+        return res;
+      } finally { setBusy(''); }
+    },
     addShape(key, t = now()) { let id = null; commit((p) => { id = addShape(p, key, t).id; }); setSel([id]); setItab('main'); },
     addTitle(key, t = now(), preview) {
       let ids = [];
@@ -346,6 +405,7 @@ export default function Workspace({ project, onBack, session }) {
       else if (item.kind === 'title') this.addTitle(item.key, t);
       else if (item.kind === 'sfx') this.addSfx(item.key, { t, track });
       else if (item.kind === 'adjust') this.addAdjust(t);
+      else if (item.kind === 'sticker') this.addSticker(item.s, item.loop, t);
       else if (item.kind === 'transition') this.applyTransition(item.key, onClip);
       else if (item.kind === 'fx') this.toggleFx(item.key, onClip);
       else if (item.kind === 'filter') this.applyFilter(item.key, onClip);

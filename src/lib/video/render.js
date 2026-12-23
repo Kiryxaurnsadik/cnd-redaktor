@@ -670,6 +670,7 @@ export function drawClip(ctx, P, c, u, env, extra = {}) {
   if (c.type === 'video') src = env.frame(c, srcTime(c, u));
   else if (c.type === 'image') src = env.image(c.mediaId);
   if ((c.type === 'video' || c.type === 'image') && !src) return;
+  if (c.bgFill?.type && (c.type === 'video' || c.type === 'image')) drawBgFill(ctx, P, c, src, env, op, extra);
   const size = clipSize(c);
   const w = size.w, h = size.h;
   const s = X.s * (extra.s ?? 1);
@@ -715,6 +716,23 @@ export function drawClip(ctx, P, c, u, env, extra = {}) {
     }
     ctx.filter = 'none';
     if (c.type === 'video') overlays(ctx, c, r, u, env, false);
+  }
+  ctx.restore();
+}
+
+function drawBgFill(ctx, P, c, src, env, op, extra) {
+  const f = c.bgFill;
+  ctx.save();
+  ctx.globalAlpha *= op;
+  ctx.translate(extra.dx || 0, extra.dy || 0);
+  if (f.type === 'color') { ctx.fillStyle = f.color || '#000000'; ctx.fillRect(0, 0, P.w, P.h); ctx.restore(); return; }
+  const iw = src.videoWidth || src.naturalWidth || src.width, ih = src.videoHeight || src.naturalHeight || src.height;
+  if (iw && ih) {
+    const k = Math.max(P.w / iw, P.h / ih) * 1.12, w = iw * k, h = ih * k;
+    const v = f.v ?? 0.5;
+    ctx.filter = `blur(${(8 + v * 60) * env.k}px) brightness(${f.type === 'dark' ? 0.55 : 0.9}) saturate(1.15)`;
+    ctx.drawImage(src, (P.w - w) / 2, (P.h - h) / 2, w, h);
+    ctx.filter = 'none';
   }
   ctx.restore();
 }

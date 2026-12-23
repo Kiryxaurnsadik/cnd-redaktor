@@ -120,6 +120,7 @@ function ClipView({ ed, c, tr, pps, view, selected, onDown, onMenu, kfs }) {
         <Icon size={12} />
         <span>{label || 'Клип'}</span>
         {c.speed !== 1 && <b className="ve-tag">{+(c.speed || 1).toFixed(2)}×</b>}
+        {c.curve && <b className="ve-tag">〰</b>}
         {c.reverse && <b className="ve-tag">↺</b>}
         {c.mute && <VolumeX size={11} />}
         {(c.fx || []).length > 0 && <b className="ve-tag">fx</b>}

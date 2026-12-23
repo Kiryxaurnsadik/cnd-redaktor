@@ -310,3 +310,18 @@ input.ve-num { width: 84px; cursor: text; }
 .ve-aplay { width: 100%; justify-content: center; margin: 0 0 6px; }
 .ve-actl { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px 2px; margin: 0 0 6px; background: var(--input); }
 .ve-actl .ve-field { grid-template-columns: 74px minmax(0, 1fr) auto; }
+.ve-stickers { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.ve-stk { font-size: 24px; padding: 6px 0; line-height: 1; background: var(--panel-2); border-color: var(--line); justify-content: center; }
+.ve-stk:hover { transform: scale(1.12); border-color: var(--brand); }
+.ve-wstk span { font-size: 12px; font-weight: 700; }
+.ve-curves { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-bottom: 6px; }
+.ve-curves button { flex-direction: column; gap: 2px; padding: 4px 2px; font-size: 10.5px; }
+.ve-curves svg { width: 100%; height: 26px; }
+.ve-layouts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.ve-layouts button { flex-direction: column; gap: 4px; padding: 6px 4px; font-size: 11px; }
+.ve-lay { position: relative; width: 100%; aspect-ratio: 16 / 9; background: var(--input); border-radius: 4px; }
+.ve-lay i { position: absolute; background: var(--brand-soft); border: 1px solid var(--brand); border-radius: 2px; }
+.ve-capbox { border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; margin-bottom: 10px; background: var(--panel-2); }
+.ve-capbox summary { cursor: pointer; font-weight: 700; display: flex; align-items: center; gap: 6px; padding: 2px 0; }
+.ve-capbox[open] summary { margin-bottom: 8px; }
+.ve-capbox .ve-text { width: 100%; }

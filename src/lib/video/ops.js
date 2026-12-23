@@ -3,7 +3,7 @@ import { uid } from '../util.js';
 import {
   EPS, clipEnd, findClip, makeClip, mediaClip, newTrack, overlaps, placeClip, removeClip, rippleDelete, sortTrack, splitClip, tlOf, trackFits,
 } from './model.js';
-import { SHAPE_PRESETS, TEXT_PRESETS } from './presets.js';
+import { LAYOUTS, SHAPE_PRESETS, TEXT_PRESETS, WORD_STICKERS } from './presets.js';
 
 export function pickTrack(tl, c) {
   const ok = tl.tracks.filter((t) => trackFits(t, c) && !t.locked && !overlaps(t, c.start, c.dur, c.id));
@@ -211,4 +211,42 @@ export function setProp(c, prop, v, u) {
     list.sort((a, b) => a.t - b.t);
     c.kf = { ...c.kf, [prop]: list };
   } else c[prop] = v;
+}
+
+const TS = { type: 'text', font: 'Inter', size: 220, bold: true, italic: false, color: '#FFFFFF', align: 'center', stroke: '', strokeW: 0, shadow: false, shadowColor: 'rgba(0,0,0,0.55)', bgOn: false, bgColor: '#0B7CFC', bgPad: 24, bgRadius: 14, lh: 1.15, ls: 0, upper: false };
+
+export function addSticker(P, s, t, loop = 'float') {
+  const k = Math.min(P.w, P.h) / 1080;
+  const w = typeof s === 'string' ? null : WORD_STICKERS.find((x) => x.key === s.key);
+  const o = w ? { ...TS, ...w.o } : { ...TS, text: s };
+  const lp = w ? w.loop : loop;
+  const c = makeClip('text', P, {
+    ...o, name: w ? w.label : `Стикер ${s}`, start: t, dur: 3, size: Math.round(o.size * k),
+    bgPad: Math.round((o.bgPad || 0) * k), bgRadius: Math.round((o.bgRadius || 0) * k), strokeW: Math.round((o.strokeW || 0) * k * 10) / 10,
+    x: w ? P.w * 0.5 : P.w * 0.72, y: w ? P.h * 0.82 : P.h * 0.3, animIn: { type: 'pop', dur: 0.45 }, animOut: { type: 'zoomIn', dur: 0.3 },
+    animLoop: lp && lp !== 'none' ? { type: lp, period: lp === 'spin' ? 3 : 1.4 } : null,
+  });
+  insertClip(P, c);
+  return c;
+}
+
+export function layoutClips(P, ids, key, media) {
+  const L = LAYOUTS[key];
+  const tl = tlOf(P);
+  const list = ids.map((id) => findClip(tl, id)?.c).filter((c) => c && (c.type === 'video' || c.type === 'image'));
+  if (list.length < 2) return 0;
+  list.slice(0, L.cells.length).forEach((c, i) => {
+    const [cx, cy, cw, ch] = L.cells[i];
+    const W = cw * P.w, H = ch * P.h;
+    const m = media[c.mediaId];
+    const mw = m?.w || c.w, mh = m?.h || c.h;
+    const k = Math.max(W / mw, H / mh);
+    c.w = mw * k; c.h = mh * k;
+    const sx = (c.w - W) / 2 / c.w, sy = (c.h - H) / 2 / c.h;
+    c.crop = { l: sx, r: sx, t: sy, b: sy };
+    c.x = (cx + cw / 2) * P.w; c.y = (cy + ch / 2) * P.h;
+    c.scale = 1; c.rot = 0; c.mask = 'none'; c.bgFill = null;
+    for (const p of ['x', 'y', 'scale', 'rot']) if (c.kf) delete c.kf[p];
+  });
+  return Math.min(list.length, L.cells.length);
 }

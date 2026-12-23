@@ -61,9 +61,43 @@ export function findClip(tl, id) {
   return null;
 }
 
+export const CURVES = {
+  montage: { label: 'Монтаж', f: [[0.15, -0.6, 0.12], [0.5, 1.2, 0.1], [0.85, -0.6, 0.12]] },
+  hero: { label: 'Герой', f: [[0.5, -0.85, 0.16]] },
+  bullet: { label: 'Пуля', f: [[0.5, -0.92, 0.08], [0.1, 1, 0.12], [0.9, 1, 0.12]] },
+  jump: { label: 'Рывок', f: [[0.5, 2.5, 0.07]] },
+  flashIn: { label: 'Влёт', f: [[0, 2.5, 0.25]] },
+  flashOut: { label: 'Вылет', f: [[1, 2.5, 0.25]] },
+};
+const curveTab = new Map();
+const shapeAt = (spec, x) => Math.max(0.06, 1 + spec.f.reduce((a, [cx, amp, w]) => a + amp * Math.exp(-(((x - cx) / w) ** 2)), 0));
+function curveTable(key) {
+  let t = curveTab.get(key);
+  if (t) return t;
+  const spec = CURVES[key], n = 256;
+  t = new Float32Array(n + 1);
+  for (let i = 1; i <= n; i++) t[i] = t[i - 1] + (shapeAt(spec, (i - 0.5) / n)) / n;
+  const tot = t[n];
+  for (let i = 0; i <= n; i++) t[i] /= tot;
+  t.mean = tot;
+  curveTab.set(key, t);
+  return t;
+}
+export function curveMap(key, x) {
+  const t = curveTable(key), n = t.length - 1;
+  const f = Math.max(0, Math.min(1, x)) * n, i = Math.min(n - 1, Math.floor(f));
+  return t[i] + (t[i + 1] - t[i]) * (f - i);
+}
+export function rateAt(c, u) {
+  const sp = c.speed || 1;
+  if (!c.curve || !CURVES[c.curve]) return sp;
+  return (sp * shapeAt(CURVES[c.curve], u / Math.max(0.01, c.dur))) / curveTable(c.curve).mean;
+}
+
 export function srcTime(c, u) {
   const sp = c.speed || 1;
-  return c.reverse ? c.in + (c.dur - u) * sp : c.in + u * sp;
+  const q = c.curve && CURVES[c.curve] ? curveMap(c.curve, u / Math.max(0.01, c.dur)) * c.dur : u;
+  return c.reverse ? c.in + (c.dur - q) * sp : c.in + q * sp;
 }
 
 export function sortTrack(tr) { tr.clips.sort((a, b) => a.start - b.start); return tr; }
@@ -137,7 +171,13 @@ export function splitClip(tl, id, t) {
   const [ka, kb] = splitKf(c.kf, s);
   c.kf = ka; b.kf = kb;
   const sp = c.speed || 1;
-  if (hasSource(c)) {
+  if (hasSource(c) && c.curve) {
+    const mid = srcTime(c, s), lo = c.in, hi = c.in + c.dur * sp, rest = c.dur - s;
+    if (c.reverse) { c.in = mid; c.speed = (hi - mid) / s; b.in = lo; b.speed = (mid - lo) / rest; }
+    else { c.speed = (mid - lo) / s; b.in = mid; b.speed = (hi - mid) / rest; }
+    c.speed = Math.max(0.05, c.speed); b.speed = Math.max(0.05, b.speed);
+    c.curve = null; b.curve = null;
+  } else if (hasSource(c)) {
     if (c.reverse) { b.in = c.in; c.in = c.in + (c.dur - s) * sp; } else b.in = c.in + s * sp;
   }
   b.start = t; b.dur = c.dur - s; c.dur = s;

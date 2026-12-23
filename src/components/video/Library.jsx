@@ -1,10 +1,10 @@
 // Если крадёте, то крадите ради реально хороших людей
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeftRight, AudioLines, Bot, Film, Image, LayoutTemplate, Music, Palette, Play, Plus, ScreenShare, Shapes, SlidersHorizontal, Sparkles, Square, Trash2, Type, Upload, Wand2,
+  ArrowLeftRight, AudioLines, Bot, Film, Image, LayoutTemplate, Music, Palette, Play, Plus, ScreenShare, Shapes, SlidersHorizontal, Smile, Sparkles, Square, Trash2, Type, Upload, Wand2,
 } from 'lucide-react';
 import { fmtShort, usedMedia } from '../../lib/video/model.js';
-import { FILTERS, FX, SHAPE_PRESETS, TEXT_PRESETS, TRANSITIONS } from '../../lib/video/presets.js';
+import { FILTERS, FX, SHAPE_PRESETS, STICKERS, STICKER_LOOPS, TEXT_PRESETS, TRANSITIONS, WORD_STICKERS } from '../../lib/video/presets.js';
 import { TITLES } from '../../lib/video/titles.js';
 import { SFX_LIST, playSfx, stopSfx } from '../../lib/video/sfx.js';
 import { LOGOS, libraryDelete, libraryList, logoMedia } from '../../lib/video/media.js';
@@ -12,11 +12,13 @@ import { textPresetScene, titleScene, transScene } from '../../lib/video/minis.j
 import Recorder from './Recorder.jsx';
 import AiPanel from './AiPanel.jsx';
 import Tile from './Tile.jsx';
+import CaptionsPanel from './CaptionsPanel.jsx';
 
 const TABS = [
   { key: 'media', label: 'Медиа', icon: Film },
   { key: 'text', label: 'Текст', icon: Type },
   { key: 'titles', label: 'Титры', icon: LayoutTemplate },
+  { key: 'stickers', label: 'Стикеры', icon: Smile },
   { key: 'sounds', label: 'Звуки', icon: Music },
   { key: 'trans', label: 'Переходы', icon: ArrowLeftRight },
   { key: 'fx', label: 'Эффекты', icon: Sparkles },
@@ -138,6 +140,7 @@ function TextTab({ ed }) {
   const anim = useMemo(() => TEXT_PRESETS.filter((t) => t.anim).map((t) => ({ t, scene: textPresetScene(t) })), []);
   return (
     <>
+      <CaptionsPanel ed={ed} />
       <p className="muted small">Нажмите или перетащите на таймлайн. Текст меняется справа.</p>
       <div className="ve-grid2">
         {TEXT_PRESETS.filter((t) => !t.anim).map((t) => (
@@ -158,6 +161,35 @@ function TextTab({ ed }) {
           <Tile key={t.key} scene={scene} label={t.label} res={[256, 144]} drag={drag({ kind: 'text', key: t.key })} onPick={() => ed.actions.addText(t.key, undefined, true)} />
         ))}
       </div>
+    </>
+  );
+}
+
+function StickersTab({ ed }) {
+  const [loop, setLoop] = useState(() => localStorage.getItem('ve-st-loop') || 'float');
+  const pick = (v) => { setLoop(v); localStorage.setItem('ve-st-loop', v); };
+  return (
+    <>
+      <p className="muted small">Нажмите или перетащите на таймлайн. Стикер появляется с анимацией и двигается всё время.</p>
+      <div className="ve-field"><span className="ve-flabel">Движение</span>
+        <div className="ve-fctl"><select value={loop} onChange={(e) => pick(e.target.value)}>{Object.entries(STICKER_LOOPS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
+      </div>
+      <h4>Надписи</h4>
+      <div className="ve-grid2">
+        {WORD_STICKERS.map((w) => (
+          <button key={w.key} className="ve-tpl ve-wstk" {...drag({ kind: 'sticker', s: { key: w.key } })} onClick={() => ed.actions.addSticker({ key: w.key })}>
+            <span style={{ fontFamily: w.o.font, background: w.o.bgOn ? w.o.bgColor : 'transparent', color: w.o.color || '#fff', padding: '2px 8px', borderRadius: 6, WebkitTextStroke: w.o.strokeW ? `1px ${w.o.stroke}` : undefined }}>{w.o.text}</span>
+          </button>
+        ))}
+      </div>
+      {STICKERS.map((g) => (
+        <div key={g.cat}>
+          <h4>{g.cat}</h4>
+          <div className="ve-stickers">
+            {g.list.map((e) => <button key={e} className="ve-stk" title="Добавить стикер" {...drag({ kind: 'sticker', s: e, loop })} onClick={() => ed.actions.addSticker(e, loop)}>{e}</button>)}
+          </div>
+        </div>
+      ))}
     </>
   );
 }
@@ -205,6 +237,7 @@ export default function Library({ ed }) {
         {tab === 'text' && <TextTab ed={ed} />}
         {tab === 'titles' && <TitlesTab ed={ed} />}
         {tab === 'sounds' && <SoundsTab ed={ed} />}
+        {tab === 'stickers' && <StickersTab ed={ed} />}
         {tab === 'ai' && <AiPanel ed={ed} />}
         {tab === 'trans' && <TransTab ed={ed} />}
         {tab === 'fx' && (

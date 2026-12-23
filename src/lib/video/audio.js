@@ -1,6 +1,6 @@
 // Если крадёте, то крадите ради реально хороших людей
 import { ALL_FORMATS, AudioBufferSink, BlobSource, Input } from 'mediabunny';
-import { clipEnd, clipVolume } from './model.js';
+import { CURVES, clipEnd, clipVolume, curveMap } from './model.js';
 
 function shapeCurve(amount) {
   const n = 2048, c = new Float32Array(n);
@@ -31,6 +31,12 @@ export function voiceChain(ctx, type) {
   const series = (...nodes) => { let prev = input; for (const n of nodes) { prev.connect(n); prev = n; } prev.connect(output); };
   const osc = (f, kind = 'sine') => { const o = ctx.createOscillator(); o.type = kind; o.frequency.value = f; o.start(0); stops.push(o); return o; };
   switch (type) {
+    case 'clean': {
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -26; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.2;
+      series(filt('highpass', 90), filt('lowshelf', 200, 0.7, -2), filt('peaking', 3200, 0.9, 3.5), filt('highshelf', 9000, 0.7, -3), comp, gain(1.5));
+      break;
+    }
     case 'tel': series(filt('highpass', 420), filt('lowpass', 3200), shaper(5), gain(0.75)); break;
     case 'radio': series(filt('highpass', 520), filt('peaking', 1800, 1.2, 6), filt('lowpass', 2600), shaper(28), gain(0.45)); break;
     case 'mega': series(filt('highpass', 700), filt('peaking', 2100, 1, 9), filt('lowpass', 4300), shaper(14), gain(0.55)); break;
@@ -172,17 +178,35 @@ export async function decodeRange(id, blob, start, end) {
   }
 }
 
+function remap(buf, c) {
+  const sr = buf.sampleRate, n = Math.max(1, Math.round(c.dur * sr)), span = buf.length - 1;
+  const out = new AudioBuffer({ length: n, numberOfChannels: buf.numberOfChannels, sampleRate: sr });
+  const pos = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const q = curveMap(c.curve, i / n); pos[i] = (c.reverse ? 1 - q : q) * span; }
+  for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+    const d = buf.getChannelData(ch), o = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const p = pos[i], j = Math.min(span - 1, Math.floor(p)), f = p - j; o[i] = j < 0 ? 0 : d[j] + (d[j + 1] - d[j]) * f; }
+    out.copyToChannel(o, ch);
+  }
+  return out;
+}
+
 const clipCache = new Map();
 export async function clipBuffer(c, media, getBlob) {
   if (!media?.hasAudio && media?.kind !== 'audio') return null;
   const sp = c.speed || 1;
   const keep = c.keepPitch !== false;
-  const key = [c.mediaId, c.in.toFixed(4), c.dur.toFixed(4), sp, !!c.reverse, keep].join('|');
+  const key = [c.mediaId, c.in.toFixed(4), c.dur.toFixed(4), sp, !!c.reverse, keep, c.curve || ''].join('|');
   if (clipCache.has(key)) return clipCache.get(key);
   const blob = await getBlob(c.mediaId);
   if (!blob) return null;
   let buf = await decodeRange(c.mediaId, blob, c.in, c.in + c.dur * sp);
   if (!buf) { clipCache.set(key, null); return null; }
+  if (c.curve && CURVES[c.curve]) {
+    const res = { buf: remap(buf, c), rate: 1 };
+    clipCache.set(key, res);
+    return res;
+  }
   if (c.reverse) buf = reverseBuffer(buf);
   let rate = sp;
   if (keep && Math.abs(sp - 1) > 0.01) { buf = stretch(buf, sp); rate = 1; }
