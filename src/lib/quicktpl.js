@@ -20,7 +20,7 @@ const REPOST = 'M24 18 L42 36 L30 36 L30 66 L60 66 L70 78 L18 78 L18 36 L6 36 Z 
 const HEART = 'M50 90 C46 86 8 62 8 34 C8 20 19 10 32 10 C40 10 46 14 50 21 C54 14 60 10 68 10 C81 10 92 20 92 34 C92 62 54 86 50 90 Z M50 76 C62 67 82 51 82 34 C82 26 76 20 68 20 C60 20 55 26 50 34 C45 26 40 20 32 20 C24 20 18 26 18 34 C18 51 38 67 50 76 Z';
 const VIEWS = 'M14 88 L14 52 L26 52 L26 88 Z M38 88 L38 30 L50 30 L50 88 Z M62 88 L62 12 L74 12 L74 88 Z M86 88 L86 44 L98 44 L98 88 Z';
 
-function tweet(x, y, w, opts = {}) {
+export function tweet(x, y, w, opts = {}) {
   const g = uid();
   const ink = opts.light ? '#0F1419' : '#E7E9EA', sub = opts.light ? '#536471' : '#71767B', bg = opts.light ? '#FFFFFF' : '#000000';
   const els = [
@@ -183,7 +183,7 @@ const ANIM_ARTICLE = {
 
 export const QUICK_TEMPLATES = [QUICK_NEWS, QUICK_WEATHER_SQ, QUICK_WEATHER_WIDE, ANIM_ARTICLE];
 
-const MAG_NAMES = { velour: 'Журнал VELOUR: весь выпуск', velvet: 'Журнал VELVET: весь выпуск', caliber: 'Журнал CALIBER: весь выпуск', cnd: 'Журнал CND WEEKLY: весь выпуск' };
+const MAG_NAMES = { velour: 'Журнал VELOUR: весь выпуск', velvet: 'Журнал VELVET: весь выпуск', caliber: 'Журнал CALIBER: весь выпуск', cnd: 'Журнал CND WEEKLY: весь выпуск', pulse: 'Журнал PULSE: весь выпуск' };
 
 export const MAG_TEMPLATES = Object.keys(MAG_PRESETS).map((style) => {
   let cached = null;

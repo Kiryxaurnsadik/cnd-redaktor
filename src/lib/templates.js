@@ -4,6 +4,7 @@ import { uid } from './util.js';
 import { docWithIds } from './pages.js';
 import { BUBBLES, ICONS, LINES, SHAPES, chartSpec, tableSpec } from './elements.js';
 import { MAG_TEMPLATES, QUICK_TEMPLATES } from './quicktpl.js';
+import { MORE_TEMPLATES } from './moretpl.js';
 
 export const SIZES = [
   { key: 'a4', label: 'Газетная полоса A4', width: 1414, height: 2000 },
@@ -411,7 +412,7 @@ const EXTRA_TEMPLATES = [
   },
 ];
 
-OFFICIAL_TEMPLATES.push(...EXTRA_TEMPLATES, ...QUICK_TEMPLATES, ...MAG_TEMPLATES);
+OFFICIAL_TEMPLATES.push(...EXTRA_TEMPLATES, ...QUICK_TEMPLATES, ...MORE_TEMPLATES, ...MAG_TEMPLATES);
 
 export function blankDoc(size) {
 

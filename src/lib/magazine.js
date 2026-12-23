@@ -35,6 +35,12 @@ export const MAG_STYLES = {
     mast: 'Montserrat', head: 'Montserrat', script: 'Playfair Display', scriptStyle: 'italic', body: 'PT Serif', label: 'Inter', upper: false,
     cover: 'band', coverLines: 'columns', mastColor: '#0B7CFC', motto: '«Сначала факты. Потом заголовки».',
   },
+  pulse: {
+    label: 'PULSE · изумрудный (город и люди)', name: 'PULSE', tagline: 'пульс большого города',
+    paper: '#EEF3F1', ink: '#0E1A17', dark: '#0B1F1A', darkInk: '#E8F5EF', darkMuted: '#93B3A8', accent: '#0F9F7B', accent2: '#F2C14E', gold: '#F2C14E', muted: '#4F6660', line: '#C5D6CF', blush: '#D5F0E6',
+    mast: 'Unbounded', head: 'Montserrat', script: 'Caveat', scriptStyle: 'normal', body: 'Lora', label: 'Montserrat', upper: true,
+    cover: 'band', coverLines: 'columns', mastColor: '#0F9F7B', motto: '«Город не спит. Мы тоже».',
+  },
 };
 
 const base = { opacity: 1, rotation: 0 };
@@ -583,6 +589,7 @@ export const MAG_PRESETS = {
   velvet: ['cover', 'contents', 'hero', 'story', 'quiz', 'adProduct'],
   caliber: ['cover', 'contents', 'hero', 'story', 'list', 'quiz', 'adProduct'],
   cnd: ['cover', 'contents', 'hero', 'feature', 'compare', 'quiz', 'adDuo', 'back'],
+  pulse: ['cover', 'contents', 'hero', 'list', 'story', 'compare', 'quiz', 'back'],
 };
 
 export function magCode(issue, month, year) {
