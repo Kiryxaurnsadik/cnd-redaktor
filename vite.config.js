@@ -21,6 +21,8 @@ export default defineConfig({
           if (/supabase/.test(id)) return 'vendor-db';
           if (/ag-psd/.test(id)) return 'lib-psd';
           if (/pdfjs-dist/.test(id)) return 'lib-pdf';
+          if (/@mediabunny\/aac-encoder/.test(id)) return 'lib-aac';
+          if (/mediabunny/.test(id)) return 'lib-video';
           if (/node_modules\/(mammoth|jszip|pako|bluebird|underscore|lop|xmlbuilder|dingbat-to-unicode|base64-js|@xmldom|option|argparse|sax|readable-stream|setimmediate|lie|immediate|inherits|util-deprecate|core-util-is|process-nextick-args|safe-buffer|string_decoder|isarray)\//.test(id)) return 'lib-docx';
           return 'vendor';
         },

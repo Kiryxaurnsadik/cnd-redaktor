@@ -23,8 +23,23 @@ function roundRect(ctx, x, y, w, h, r) {
   if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h);
 }
 
+const logos = new Map();
+const cachedLogo = (src) => {
+  if (!logos.has(src)) logos.set(src, loadImage(src).catch((e) => { logos.delete(src); throw e; }));
+  return logos.get(src);
+};
+
+export function cornerDark(canvas, corner = 'br') {
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const size = Math.round(Math.min(W, H) * 0.09), margin = Math.round(size * 0.35);
+  const x = corner.includes('l') ? margin : W - size - margin;
+  const y = corner.includes('t') ? margin : H - size - margin;
+  return luminanceAt(ctx, x, y, size, size) < 110;
+}
+
 export async function applyWatermark(canvas, {
-  draft = false, author = '', exportId = '', opacity = 0.85, corner = 'br', avoid = [], style = 'corner',
+  draft = false, author = '', exportId = '', opacity = 0.85, corner = 'br', avoid = [], style = 'corner', dark: fixedDark,
 } = {}) {
   const ctx = canvas.getContext('2d');
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -35,8 +50,8 @@ export async function applyWatermark(canvas, {
   const left = corner.includes('l'), top = corner.includes('t');
   const x = left ? margin : W - size - margin;
   const y = top ? margin : H - size - margin;
-  const dark = luminanceAt(ctx, x, y, size, size) < 110;
-  const [icon, iconWhite] = await Promise.all([loadImage(BRAND.icon), loadImage(BRAND.iconWhite)]);
+  const dark = typeof fixedDark === 'boolean' ? fixedDark : luminanceAt(ctx, x, y, size, size) < 110;
+  const [icon, iconWhite] = await Promise.all([cachedLogo(BRAND.icon), cachedLogo(BRAND.iconWhite)]);
   const logo = dark ? iconWhite : icon;
   const covered = avoid.some((b) => b.width * b.height >= size * size * 0.5
     && x < b.x + b.width + margin && x + size + margin > b.x && y < b.y + b.height + margin && y + size + margin > b.y);
@@ -114,7 +129,7 @@ export async function applyWatermark(canvas, {
     if (!covered) ctx.drawImage(logo, x, y, size, size);
   } else if (style === 'center') {
     const ls = S * 0.42;
-    const cdark = luminanceAt(ctx, W / 2 - ls / 2, H / 2 - ls / 2, ls, ls) < 110;
+    const cdark = typeof fixedDark === 'boolean' ? fixedDark : luminanceAt(ctx, W / 2 - ls / 2, H / 2 - ls / 2, ls, ls) < 110;
     ctx.globalAlpha = 0.1 + opacity * 0.08;
     ctx.drawImage(cdark ? iconWhite : icon, (W - ls) / 2, (H - ls) / 2, ls, ls);
   }

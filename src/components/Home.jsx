@@ -4,7 +4,7 @@ import { api } from '../api/index.js';
 import TopBar from './TopBar.jsx';
 import Countdown from './Countdown.jsx';
 import { Credit, HelpModal } from './Help.jsx';
-import { Archive as ArchiveIcon, BookOpen, ChevronDown, ChevronRight, FilePlus2, FolderOpen, LayoutTemplate, Lightbulb, Pencil, RotateCcw, Search, Shield, Trash2, X } from 'lucide-react';
+import { Archive as ArchiveIcon, BookOpen, ChevronDown, ChevronRight, Clapperboard, FilePlus2, FolderOpen, LayoutTemplate, Lightbulb, Pencil, RotateCcw, Search, Shield, Trash2, X } from 'lucide-react';
 import { ArchiveCard, ArchiveViewer, LikeButton, PinButton, useArchive } from './Archive.jsx';
 import { OFFICIAL_TEMPLATES, SIZES, blankDoc, withIds } from '../lib/templates.js';
 import { docThumb } from '../lib/thumb.js';
@@ -111,6 +111,7 @@ export default function Home({ session, logout, left, go }) {
           <div className="hero-actions">
             <button onClick={() => setHelpOpen(true)}><BookOpen size={16} /> Инструкция</button>
             <button onClick={() => go({ name: 'archive' })}><ArchiveIcon size={16} /> Лента архива</button>
+            <button className="video-entry" onClick={() => go({ name: 'video' })} title="Монтаж видео прямо в браузере. Бета-версия: возможны ошибки."><Clapperboard size={16} /> Видеоредактор <span className="badge warn">бета</span></button>
           </div>
         </div>
         {!tipHidden && (

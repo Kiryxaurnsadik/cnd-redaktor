@@ -1,5 +1,5 @@
 // Если крадёте, то крадите ради реально хороших людей
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { api } from './api/index.js';
 import Login from './components/Login.jsx';
 import Home from './components/Home.jsx';
@@ -11,6 +11,8 @@ import { getPrefs } from './lib/prefs.js';
 import { loadCustomFonts } from './lib/fonts.js';
 import { useUiTheme } from './lib/uitheme.js';
 import { formatLeft } from './lib/util.js';
+
+const VideoEditor = lazy(() => import('./components/video/VideoEditor.jsx'));
 
 export default function App() {
   const [session, setSession] = useState(undefined);
@@ -77,7 +79,8 @@ export default function App() {
   const page = screen.name === 'editor' ? <Editor {...common} open={screen} />
     : screen.name === 'admin' ? <Admin {...common} />
       : screen.name === 'archive' ? <ArchivePage {...common} />
-        : <Home {...common} />;
+        : screen.name === 'video' ? <Suspense fallback={<div className="login-wrap"><div className="card login">Загружаю видеоредактор…</div></div>}><VideoEditor {...common} /></Suspense>
+          : <Home {...common} />;
   return (
     <>
       {page}

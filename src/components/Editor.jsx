@@ -695,6 +695,20 @@ export default function Editor({ session, left, go, open }) {
     setExportOpen(false);
   };
 
+  const toVideo = async () => {
+    setExportOpen(false);
+    setEditingId(null);
+    try {
+      const canvas = stageApi.current.toCanvas(Math.max(1, Math.min(2, 1920 / Math.max(doc.width, doc.height))));
+      const blob = await toBlob(canvas, 'image/png');
+      const { libraryAdd } = await import('../lib/video/media.js');
+      await libraryAdd({ name: title || 'Без названия', blob, w: canvas.width, h: canvas.height });
+      flash('Готово: картинка в видеоредакторе, вкладка «Медиа» → «Из редактора CND»');
+    } catch (e) {
+      flash(`Не получилось передать в видеоредактор: ${e?.message || e}`);
+    }
+  };
+
   const [sending, setSending] = useState(false);
   const channels = (settings.discordChannels?.length ? settings.discordChannels : settings.discordWebhook ? [{ name: 'Discord', url: settings.discordWebhook }] : [])
     .filter((c) => isWebhook(c.url));
@@ -811,6 +825,7 @@ export default function Editor({ session, left, go, open }) {
                 </div>
               )}
               <button style={{ width: '100%', marginTop: 6 }} onClick={copyToClipboard}><Copy size={16} /> Копировать в буфер (PNG)</button>
+              <button style={{ width: '100%', marginTop: 6 }} onClick={toVideo} title="Положить эту страницу картинкой в библиотеку видеоредактора (бета)"><Clapperboard size={16} /> В видеоредактор <span className="badge warn">бета</span></button>
               {mobile && <button style={{ width: '100%', marginTop: 6 }} onClick={() => { setExportOpen(false); openTplForm(); }}><BookmarkPlus size={16} /> Опубликовать как шаблон</button>}
               {!!channels.length && (
                 <div className="menu-discord">
