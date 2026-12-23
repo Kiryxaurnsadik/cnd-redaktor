@@ -4,10 +4,11 @@ import { AlignCenter, AlignLeft, AlignRight, Bold, ChevronLeft, ChevronRight, Fl
 import {
   ASPECTS, EASE_NAMES, FPS_LIST, clipEnd, delKf, findClip, fitBox, fmtTime, propValue, setKf, setSpeed, tlOf, trimClip,
 } from '../../lib/video/model.js';
-import { ADJ, ANIM_IN, ANIM_LOOP, ANIM_OUT, BLENDS, FILTERS, FX, MASKS, SHAPES, TRANSITIONS, VOICES } from '../../lib/video/presets.js';
+import { ADJ, BLENDS, FILTERS, FX, MASKS, SHAPES, VOICES } from '../../lib/video/presets.js';
 import { setProp } from '../../lib/video/ops.js';
 import { useFonts } from '../../lib/fonts.js';
 import { Color, Field, KfBtn, Num, Range, Select, Toggle, useEngineTime } from './ui.jsx';
+import AnimPanel from './AnimPanel.jsx';
 
 const TABS = {
   main: 'Основное', text: 'Текст', shape: 'Фигура', color: 'Цвет', fx: 'Эффекты', anim: 'Анимация', mask: 'Обрезка', sound: 'Звук',
@@ -188,6 +189,8 @@ export default function Inspector({ ed }) {
               <button className={c.upper ? 'on' : ''} onClick={() => set('upper')(!c.upper)} title="ЗАГЛАВНЫЕ">АА</button>
             </div>
             <Field label="Цвет"><Color value={c.color} onChange={set('color')} /></Field>
+            <Toggle on={!!c.color2} onChange={(v) => set('color2')(v ? '#FFD400' : '')}>Градиент сверху вниз</Toggle>
+            {c.color2 && <Field label="Цвет снизу"><Color value={c.color2} onChange={set('color2')} /></Field>}
             <Field label="Межбукв."><Num value={c.ls || 0} min={-20} max={80} onChange={set('ls')} /></Field>
             <Field label="Межстроч."><Num value={c.lh || 1.15} step={0.05} min={0.6} max={3} digits={2} onChange={set('lh')} /></Field>
             <Field label="Ширина"><Num value={c.boxW || 0} min={0} max={8000} onChange={(v) => set('boxW')(v > 10 ? v : 0)} title="0 — без переноса строк" /></Field>
@@ -271,23 +274,7 @@ export default function Inspector({ ed }) {
           </>
         )}
 
-        {tab === 'anim' && (
-          <>
-            <h4>Появление</h4>
-            <Field label="Анимация"><Select value={c.animIn?.type || 'none'} onChange={(v) => upd((x) => { x.animIn = v === 'none' ? null : { type: v, dur: x.animIn?.dur || 0.5 }; })} options={{ none: 'Нет', ...ANIM_IN }} /></Field>
-            {c.animIn && <Field label="Длина"><Num value={c.animIn.dur} step={0.05} min={0.05} max={10} digits={2} suffix=" с" onChange={(v) => upd((x) => { x.animIn = { ...x.animIn, dur: v }; }, 'ain')} /></Field>}
-            <h4>Исчезание</h4>
-            <Field label="Анимация"><Select value={c.animOut?.type || 'none'} onChange={(v) => upd((x) => { x.animOut = v === 'none' ? null : { type: v, dur: x.animOut?.dur || 0.5 }; })} options={{ none: 'Нет', ...ANIM_OUT }} /></Field>
-            {c.animOut && <Field label="Длина"><Num value={c.animOut.dur} step={0.05} min={0.05} max={10} digits={2} suffix=" с" onChange={(v) => upd((x) => { x.animOut = { ...x.animOut, dur: v }; }, 'aout')} /></Field>}
-            <h4>Постоянно</h4>
-            <Field label="Анимация"><Select value={c.animLoop?.type || 'none'} onChange={(v) => upd((x) => { x.animLoop = v === 'none' ? null : { type: v, period: x.animLoop?.period || 1.2 }; })} options={{ none: 'Нет', ...ANIM_LOOP }} /></Field>
-            {c.animLoop && <Field label="Период"><Num value={c.animLoop.period} step={0.05} min={0.1} max={20} digits={2} suffix=" с" onChange={(v) => upd((x) => { x.animLoop = { ...x.animLoop, period: v }; }, 'aloop')} /></Field>}
-            <h4>Переход в начале клипа</h4>
-            <Field label="Переход"><Select value={c.trans?.type || 'none'} onChange={(v) => ed.actions.applyTransition(v, c.id)} options={{ none: 'Нет', ...TRANSITIONS }} /></Field>
-            {c.trans && <Field label="Длина"><Num value={c.trans.dur} step={0.05} min={0.1} max={4} digits={2} suffix=" с" onChange={(v) => upd((x) => { x.trans = { ...x.trans, dur: v }; }, 'tdur')} /></Field>}
-            <p className="muted small">Переход смешивает этот клип с предыдущим на той же дорожке. Если клипы не стоят встык, клип просто проявится.</p>
-          </>
-        )}
+        {tab === 'anim' && <AnimPanel ed={ed} c={c} upd={upd} />}
 
         {tab === 'mask' && (
           <>

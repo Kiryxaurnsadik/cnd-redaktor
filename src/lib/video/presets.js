@@ -75,15 +75,80 @@ export const TRANSITIONS = {
 
 export const ANIM_IN = {
   fade: 'Появление', slideL: 'Выезд слева', slideR: 'Выезд справа', slideU: 'Выезд снизу', slideD: 'Выезд сверху',
-  zoomIn: 'Приближение', zoomOut: 'Отдаление', pop: 'Пружинка', spin: 'Вращение', blur: 'Из размытия', wipe: 'Шторка', drop: 'Падение', type: 'Печатная машинка (текст)',
+  zoomIn: 'Приближение', zoomOut: 'Отдаление', pop: 'Пружинка', spin: 'Вращение', blur: 'Из размытия', wipe: 'Шторка', drop: 'Падение',
+  rise: 'Всплытие', bounceIn: 'Прыжок', roll: 'Выкат', swingIn: 'Качель', zoomBlur: 'Рывок с размытием', shakeIn: 'Удар', type: 'Печатная машинка (текст)',
 };
 export const ANIM_OUT = {
   fade: 'Исчезание', slideL: 'Уезд влево', slideR: 'Уезд вправо', slideU: 'Уезд вниз', slideD: 'Уезд вверх',
   zoomIn: 'Уменьшение', zoomOut: 'Увеличение', spin: 'Вращение', blur: 'В размытие', wipe: 'Шторка',
+  rise: 'Уход вниз', pop: 'Схлопывание', roll: 'Укат', fall: 'Падение вниз', zoomBlur: 'Рывок с размытием',
 };
 export const ANIM_LOOP = {
   pulse: 'Пульс', float: 'Покачивание', shake: 'Тряска', swing: 'Маятник', blink: 'Мигание', spin: 'Вращение', kenburns: 'Медленный наезд', heartbeat: 'Сердцебиение',
+  hop: 'Подпрыгивание', wiggle: 'Виляние', breathe: 'Дыхание', orbit: 'Кружение',
 };
+
+export const TEXT_IN = {
+  type: { label: 'Печатная машинка', by: 'letter', k: 1 },
+  fade: { label: 'Буквы проявляются', by: 'letter' },
+  rise: { label: 'Всплытие', by: 'letter' },
+  words: { label: 'Слова по очереди', fx: 'rise', by: 'word' },
+  drop: { label: 'Падение с отскоком', by: 'letter' },
+  pop: { label: 'Выскакивают', by: 'letter' },
+  wordsPop: { label: 'Слова выпрыгивают', fx: 'pop', by: 'word' },
+  spring: { label: 'Пружинки', by: 'letter' },
+  zoom: { label: 'Из глубины', by: 'letter' },
+  blur: { label: 'Из тумана', by: 'letter' },
+  flip: { label: 'Переворот', by: 'letter' },
+  spin: { label: 'Вращение', by: 'letter' },
+  slide: { label: 'Наплыв', by: 'letter' },
+  spread: { label: 'Сборка', by: 'letter', k: 0.12 },
+  mask: { label: 'Из-под строки', by: 'line', k: 0.5 },
+  scramble: { label: 'Хакер', by: 'letter', k: 0.5 },
+  glitch: { label: 'Глитч', by: 'letter', k: 0.4 },
+  count: { label: 'Счётчик чисел', by: 'all' },
+};
+export const TEXT_OUT = {
+  fade: { label: 'Буквы гаснут', by: 'letter' },
+  rise: { label: 'Уходят вниз', by: 'letter' },
+  words: { label: 'Слова по очереди', fx: 'rise', by: 'word' },
+  drop: { label: 'Улетают вверх', by: 'letter' },
+  pop: { label: 'Сжимаются', by: 'letter' },
+  zoom: { label: 'В глубину', by: 'letter' },
+  blur: { label: 'В туман', by: 'letter' },
+  flip: { label: 'Переворот', by: 'letter' },
+  spin: { label: 'Вращение', by: 'letter' },
+  slide: { label: 'Уплывают', by: 'letter' },
+  spread: { label: 'Разлёт', by: 'letter', k: 0.12 },
+  mask: { label: 'Под строку', by: 'line', k: 0.5 },
+  type: { label: 'Стирание', by: 'letter', k: 1, fwd: true },
+  scramble: { label: 'Хакер', by: 'letter', k: 0.5 },
+  glitch: { label: 'Глитч', by: 'letter', k: 0.4 },
+};
+export const TEXT_LOOP = {
+  wave: { label: 'Волна', by: 'letter' },
+  bounce: { label: 'Прыжки', by: 'letter' },
+  jiggle: { label: 'Дрожь', by: 'letter' },
+  swing: { label: 'Качели', by: 'letter' },
+  pulse: { label: 'Пульс', by: 'letter' },
+  rainbow: { label: 'Радуга', by: 'letter' },
+  flicker: { label: 'Неон мерцает', by: 'letter' },
+  glitch: { label: 'Глитч', by: 'letter' },
+  shine: { label: 'Блик', by: 'letter' },
+  karaoke: { label: 'Караоке', by: 'word' },
+};
+export const TEXT_UNITS = { letter: 'Буквы', word: 'Слова', line: 'Строки', all: 'Целиком' };
+
+export function textAnimDur(kind, type, c) {
+  const n = String(c?.text || '').replace(/\s+/g, '').length || 6;
+  const words = String(c?.text || '').trim().split(/\s+/).filter(Boolean).length || 1;
+  const by = (kind === 'in' ? TEXT_IN : TEXT_OUT)[type]?.by;
+  let d = by === 'word' ? 0.35 + words * 0.12 : by === 'line' ? 0.8 : 0.5 + n * 0.035;
+  if (type === 'type') d = n * 0.06;
+  if (type === 'count') d = 1.6;
+  if (type === 'scramble' || type === 'glitch') d = Math.max(d, 1.1);
+  return Math.round(Math.max(0.4, Math.min(3.5, d, (c?.dur || 4) * 0.45)) * 20) / 20;
+}
 
 export const BLENDS = {
   'source-over': 'Обычный', multiply: 'Умножение', screen: 'Осветление', overlay: 'Перекрытие', darken: 'Замена тёмным', lighten: 'Замена светлым',
@@ -114,6 +179,20 @@ export const TEXT_PRESETS = [
   { key: 'mc', label: 'Minecraft', o: { ...TB, text: 'AtlantWorld', size: 90, font: 'Minecraft Ten', bold: false, color: '#FFFFFF', stroke: '#3B3B3B', strokeW: 6 } },
   { key: 'paper', label: 'Газетный', o: { ...TB, text: 'CALIFORNIA NEWSDAY', size: 84, font: 'Old Standard TT', color: '#111111', bgOn: true, bgColor: '#F1EDE4', shadow: false } },
   { key: 'tag', label: 'Плашка-рубрика', y: 0.1, x: 0.15, o: { ...TB, text: 'ЭКСКЛЮЗИВ', size: 40, font: 'Montserrat', bgOn: true, bgColor: '#FFFFFF', color: '#03316F', bgRadius: 40, shadow: false, ls: 4 } },
+  { key: 'a-type', anim: true, label: 'Печатная машинка', dur: 5, o: { ...TB, text: 'Печатаю новость…', size: 64, font: 'JetBrains Mono', bold: false, shadow: false, bgOn: true, bgColor: 'rgba(8,12,20,0.84)', bgPad: 24, bgRadius: 10, animIn: null, animOut: { type: 'fade', dur: 0.3 }, textIn: { type: 'type', dur: 1.6, by: 'letter' } } },
+  { key: 'a-words', anim: true, label: 'Слова по очереди', o: { ...TB, text: 'Каждое слово по очереди', size: 84, font: 'Montserrat', animIn: null, animOut: null, textIn: { type: 'words', dur: 1.2, by: 'word' }, textOut: { type: 'words', dur: 0.6, by: 'word' } } },
+  { key: 'a-plunge', anim: true, label: 'Из глубины', o: { ...TB, text: 'ГЛАВНОЕ ЗА ДЕНЬ', size: 104, font: 'Montserrat', animIn: null, textIn: { type: 'zoom', dur: 1.1, by: 'letter' } } },
+  { key: 'a-bounce', anim: true, label: 'Прыгающие буквы', o: { ...TB, text: 'УРА!', size: 170, font: 'Days One', bold: false, color: '#FFD400', stroke: '#03316F', strokeW: 9, animIn: null, textIn: { type: 'spring', dur: 1.2, by: 'letter' }, textLoop: { type: 'bounce', period: 1.4, by: 'letter' } } },
+  { key: 'a-neon', anim: true, label: 'Неон мерцает', o: { ...TB, text: 'ОТКРЫТО', size: 130, font: 'Unbounded', color: '#FFE9FB', shadowColor: '#FF3FD0', glow: 34, animIn: null, textIn: { type: 'fade', dur: 1.1, by: 'letter' }, textLoop: { type: 'flicker', period: 1.6, by: 'letter' } } },
+  { key: 'a-glitch', anim: true, label: 'Глитч', o: { ...TB, text: 'СБОЙ СИСТЕМЫ', size: 110, font: 'Russo One', bold: false, animIn: null, textIn: { type: 'glitch', dur: 1.1, by: 'letter' }, textLoop: { type: 'glitch', period: 1, by: 'letter' } } },
+  { key: 'a-hacker', anim: true, label: 'Хакер', o: { ...TB, text: 'ДОСТУП ОТКРЫТ', size: 88, font: 'PT Mono', color: '#3BFF7A', shadowColor: '#00FF66', glow: 16, animIn: null, textIn: { type: 'scramble', dur: 1.5, by: 'letter' } } },
+  { key: 'a-rainbow', anim: true, label: 'Радуга', o: { ...TB, text: 'ПРАЗДНИК', size: 124, font: 'Rubik Mono One', bold: false, stroke: '#16121f', strokeW: 6, animIn: null, textIn: { type: 'pop', dur: 0.9, by: 'letter' }, textLoop: { type: 'rainbow', period: 2.5, by: 'letter' } } },
+  { key: 'a-wave', anim: true, label: 'Волна', o: { ...TB, text: 'Лето в Лос-Сантосе', size: 104, font: 'Lobster', bold: false, color: '#FFF3C4', animIn: null, textIn: { type: 'rise', dur: 1, by: 'letter' }, textLoop: { type: 'wave', period: 1.6, by: 'letter' } } },
+  { key: 'a-shine', anim: true, label: 'Золотой блик', o: { ...TB, text: 'ЭКСКЛЮЗИВ', size: 124, font: 'Montserrat', color: '#FFE08A', color2: '#C8901A', ls: 8, animIn: null, textIn: { type: 'spread', dur: 1, by: 'letter' }, textLoop: { type: 'shine', period: 2.2, by: 'letter' } } },
+  { key: 'a-mask', anim: true, label: 'Из-под строки', o: { ...TB, text: 'Две строки\nвыезжают снизу', size: 88, font: 'Oswald', animIn: null, animOut: null, textIn: { type: 'mask', dur: 0.9, by: 'line' }, textOut: { type: 'mask', dur: 0.6, by: 'line' } } },
+  { key: 'a-flip', anim: true, label: 'Переворот', o: { ...TB, text: 'ПЕРЕВОРОТ', size: 116, font: 'Unbounded', color: '#9FD3FF', animIn: null, textIn: { type: 'flip', dur: 1, by: 'letter' }, textLoop: { type: 'swing', period: 2, by: 'letter' } } },
+  { key: 'a-count', anim: true, label: 'Счётчик', o: { ...TB, text: '1 000 000', size: 160, font: 'Unbounded', animIn: null, textIn: { type: 'count', dur: 1.8, by: 'all' }, animLoop: null } },
+  { key: 'a-karaoke', anim: true, label: 'Караоке-субтитры', y: 0.84, o: { ...TB, text: 'Слова подсвечиваются по очереди', size: 58, font: 'Montserrat', bgOn: true, bgColor: 'rgba(0,0,0,0.55)', bgPad: 18, bgRadius: 12, shadow: false, hl: '#FFD400', animIn: { type: 'fade', dur: 0.2 }, animOut: { type: 'fade', dur: 0.2 }, textLoop: { type: 'karaoke', by: 'word' } } },
 ];
 
 export const SHAPE_PRESETS = [

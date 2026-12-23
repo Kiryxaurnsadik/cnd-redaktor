@@ -16,7 +16,7 @@ export function createEngine(canvas, getState) {
   const env = { k: 1, buf: makeBuffers(), noise: null, frame: null, image: null };
   let noise = null;
   let t = 0, playing = false, raf = 0, wall0 = 0, t0 = 0, dirty = true, dead = false, force = false;
-  let loop = false, quality = 'auto', viewW = 640;
+  let loop = false, quality = 'auto', viewW = 640, range = null;
   let actx = null, master = null, meters = null;
 
   const emit = () => subs.forEach((f) => f(t, playing));
@@ -169,6 +169,7 @@ export function createEngine(canvas, getState) {
       const { P, tl } = getState();
       const end = tlDuration(tl);
       t = t0 + (performance.now() - wall0) / 1000;
+      if (range && t >= range.end) { t = Math.min(range.park, lastFrame(P, end)); stop(); return; }
       if (t >= end) {
         if (loop && end > 0.1) { t = 0; t0 = 0; wall0 = performance.now(); force = true; } else { t = lastFrame(P, end); stop(); }
       }
@@ -197,7 +198,7 @@ export function createEngine(canvas, getState) {
   }
 
   function stop() {
-    playing = false;
+    playing = false; range = null;
     for (const p of players.values()) { if (!p.el.paused) p.el.pause(); if (p.gain) p.gain.gain.value = 0; }
     invalidate(); emit();
   }
@@ -226,7 +227,8 @@ export function createEngine(canvas, getState) {
     get quality() { return quality; },
     subscribe(f) { subs.add(f); return () => subs.delete(f); },
     invalidate,
-    play() {
+    play(keep) {
+      if (!keep) range = null;
       if (playing) return;
       ensureAudio();
       const { P, tl } = getState();
@@ -235,9 +237,19 @@ export function createEngine(canvas, getState) {
       playing = true; t0 = t; wall0 = performance.now(); force = true;
       invalidate(); emit();
     },
+    playRange(a, b, park) {
+      const { P, tl } = getState();
+      const end = lastFrame(P, tlDuration(tl));
+      if (playing) stop();
+      t = Math.max(0, Math.min(a, end));
+      const e = Math.max(t + 0.05, Math.min(b, end));
+      range = { end: e, park: park ?? e };
+      this.play(true);
+    },
     pause: stop,
     toggle() { if (playing) stop(); else this.play(); },
     seek(nt) {
+      range = null;
       const { P, tl } = getState();
       t = Math.max(0, Math.min(nt, lastFrame(P, tlDuration(tl))));
       if (playing) { t0 = t; wall0 = performance.now(); }

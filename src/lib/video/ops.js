@@ -25,10 +25,10 @@ export function addMedia(P, m, t, trackId) {
 
 export function addText(P, key, t) {
   const pr = TEXT_PRESETS.find((x) => x.key === key) || TEXT_PRESETS[0];
-  const c = makeClip('text', P, { ...structuredClone(pr.o), name: pr.label, start: t, dur: 4, animIn: { type: 'fade', dur: 0.4 }, animOut: { type: 'fade', dur: 0.4 } });
+  const c = makeClip('text', P, { animIn: { type: 'fade', dur: 0.4 }, animOut: { type: 'fade', dur: 0.4 }, ...structuredClone(pr.o), name: pr.label, start: t, dur: pr.dur || 4 });
   const k = Math.min(P.w, P.h) / 1080;
   c.size = Math.round(c.size * k);
-  if (c.bgPad) c.bgPad = Math.round(c.bgPad * k);
+  for (const f of ['bgPad', 'bgRadius', 'strokeW', 'glow', 'ls']) if (c[f]) c[f] = Math.round(c[f] * k * 10) / 10;
   if (pr.x != null) c.x = P.w * pr.x;
   if (pr.y != null) c.y = P.h * pr.y;
   if (pr.key === 'lower' || pr.key === 'tag' || pr.key === 'breaking') { c.x = Math.max(c.x, P.w * 0.08); }

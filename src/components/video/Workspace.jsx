@@ -9,7 +9,7 @@ import { buildPlan } from '../../lib/video/aibuild.js';
 import {
   addAdjust, addMedia, addShape, addText, copyClips, deleteClips, detachAudio, duplicateClips, insertFreeze, pasteClips, selectAll, splitAt,
 } from '../../lib/video/ops.js';
-import { addTitle } from '../../lib/video/titles.js';
+import { TITLES, addTitle } from '../../lib/video/titles.js';
 import { renderSfx, SFX_LIST } from '../../lib/video/sfx.js';
 import { FX } from '../../lib/video/presets.js';
 import Library from './Library.jsx';
@@ -203,9 +203,20 @@ export default function Workspace({ project, onBack, session }) {
       });
       setSel([id]);
     },
-    addText(key, t = now()) { let id = null; commit((p) => { id = addText(p, key, t).id; }); setSel([id]); setItab('text'); },
+    addText(key, t = now(), preview) {
+      let c = null;
+      commit((p) => { c = addText(p, key, t); });
+      setSel([c.id]); setItab(preview ? 'anim' : 'text');
+      if (preview && engine) { const d = Math.max(c.textIn?.dur || 0, c.animIn?.dur || 0); const b = c.start + Math.min(c.dur, d + 1.2); engine.playRange(c.start, b, Math.min(b, c.start + d + 0.4)); }
+    },
     addShape(key, t = now()) { let id = null; commit((p) => { id = addShape(p, key, t).id; }); setSel([id]); setItab('main'); },
-    addTitle(key, t = now()) { let ids = []; commit((p) => { ids = addTitle(p, key, t); }); setSel(ids.slice(-1)); },
+    addTitle(key, t = now(), preview) {
+      let ids = [];
+      commit((p) => { ids = addTitle(p, key, t); });
+      setSel(ids.slice(-1));
+      const tpl = TITLES.find((x) => x.key === key);
+      if (preview && engine && tpl) engine.playRange(t, t + tpl.dur, t + Math.min(tpl.dur * 0.6, (tpl.still ?? 2) + 0.4));
+    },
     addAdjust(t = now()) { let id = null; commit((p) => { id = addAdjust(p, t).id; }); setSel([id]); setItab('color'); },
     async addSfx(key, at) {
       const s = SFX_LIST.find((x) => x.key === key);
@@ -306,10 +317,12 @@ export default function Workspace({ project, onBack, session }) {
         if (id) setSel([id]);
       } catch (e) { flash(e.message); } finally { setBusy(''); }
     },
-    applyTransition(type, id = selRef.current[0]) {
+    applyTransition(type, id = selRef.current[0], preview) {
       if (!id) { flash('Сначала выберите клип, к началу которого добавить переход'); return; }
-      commit((p, l) => { const f = findClip(l, id); if (!f) return false; f.c.trans = type === 'none' ? null : { type, dur: f.c.trans?.dur || 0.6 }; return undefined; });
+      let c = null;
+      commit((p, l) => { const f = findClip(l, id); if (!f) return false; f.c.trans = type === 'none' ? null : { type, dur: f.c.trans?.dur || 0.6 }; c = f.c; return undefined; });
       setSel([id]); setItab('anim');
+      if (preview && c?.trans && engine) { const d = c.trans.dur; const end = c.start + c.dur; engine.playRange(Math.max(0, c.start - d / 2 - 0.6), Math.min(end, c.start + d / 2 + 0.7), Math.min(end - 0.02, c.start + d / 2 + 0.4)); }
     },
     toggleFx(type, id = selRef.current[0]) {
       if (!id) { flash('Сначала выберите клип'); return; }

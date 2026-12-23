@@ -1,6 +1,6 @@
 // Если крадёте, то крадите ради реально хороших людей
 import { clipEnd, prevAdjacent, propValue, srcTime } from './model.js';
-import { FILTERS, FX } from './presets.js';
+import { FILTERS, FX, TEXT_IN, TEXT_LOOP, TEXT_OUT } from './presets.js';
 
 const PI = Math.PI;
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
@@ -14,6 +14,7 @@ const bounce = (x) => {
   if (x < 2.5 / d) return n * (x -= 2.25 / d) * x + 0.9375;
   return n * (x -= 2.625 / d) * x + 0.984375;
 };
+const elastic = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : 2 ** (-10 * x) * Math.sin((x * 10 - 0.75) * ((2 * PI) / 3)) + 1);
 export const rnd = (n) => { const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); };
 const wobble = (t) => Math.sin(t * 13.1) * 0.5 + Math.sin(t * 7.3 + 1.3) * 0.3 + Math.sin(t * 23.7 + 2.1) * 0.2;
 
@@ -34,6 +35,13 @@ function applyAnim(st, type, p, P) {
     case 'wipe': st.wipe = Math.min(st.wipe, e); break;
     case 'drop': st.dy -= (1 - bounce(q)) * V * 1.4; st.op *= Math.min(1, q * 4); break;
     case 'type': st.frac = Math.min(st.frac, q); break;
+    case 'rise': st.dy += (1 - e) * V * 0.3; st.op *= e; break;
+    case 'bounceIn': st.s *= Math.max(0.01, elastic(q)); st.op *= Math.min(1, q * 4); break;
+    case 'roll': st.dx -= (1 - e) * D; st.r -= (1 - e) * 360; st.op *= Math.min(1, e * 1.5); break;
+    case 'swingIn': st.r += (1 - elastic(q)) * 35; st.op *= Math.min(1, q * 3); break;
+    case 'zoomBlur': st.s *= 1.6 - 0.6 * e; st.blur += (1 - e) * 28; st.op *= Math.min(1, e * 2); break;
+    case 'shakeIn': st.dx += Math.sin(q * 42) * (1 - q) * P.w * 0.03; st.s *= 1 + (1 - e) * 0.25; st.op *= Math.min(1, q * 5); break;
+    case 'fall': st.dy += (1 - q) ** 2 * V * 1.8; st.r += (1 - q) * 12; st.op *= Math.min(1, q * 3); break;
     default:
   }
 }
@@ -54,6 +62,10 @@ export function animState(c, u, P) {
       case 'spin': st.r += (u / per) * 360; break;
       case 'kenburns': st.s *= 1 + 0.15 * clamp01(u / Math.max(0.1, c.dur)); break;
       case 'heartbeat': st.s *= 1 + 0.08 * Math.max(0, Math.sin(ph)) ** 4; break;
+      case 'hop': st.dy -= Math.abs(Math.sin(ph / 2)) * P.h * 0.03; break;
+      case 'wiggle': st.r += Math.sin(ph * 2) * 4; break;
+      case 'breathe': st.s *= 1 + 0.035 * Math.sin(ph); break;
+      case 'orbit': st.dx += Math.cos(ph) * P.w * 0.01; st.dy += Math.sin(ph) * P.h * 0.014; break;
       default:
     }
   }
@@ -70,7 +82,7 @@ export function clipXform(c, u, P) {
     if (f.type === 'zoompulse') s *= 1 + 0.07 * a * (0.5 + 0.5 * Math.sin(u * PI * 4));
     if (f.type === 'drift') s *= 1 + 0.18 * a * clamp01(u / Math.max(0.1, c.dur));
   }
-  return { x: x + st.dx, y: y + st.dy, s: s * st.s, r: r + st.r, op: op * st.op, blur: st.blur, wipe: st.wipe, frac: st.frac };
+  return { x: x + st.dx, y: y + st.dy, s: s * st.s, r: r + st.r, op: op * st.op, blur: st.blur, wipe: st.wipe, frac: st.frac, u };
 }
 
 let mctx = null;
@@ -265,15 +277,271 @@ function drawMedia(ctx, src, c, w, h) {
   } else ctx.drawImage(src, sx, sy, sw, sh, vr.x, vr.y, vr.w, vr.h);
 }
 
-function drawText(ctx, c, L, frac, ks) {
+const SEG = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+const splitG = (s) => (SEG ? Array.from(SEG.segment(s), (x) => x.segment) : Array.from(s));
+const gcache = new Map();
+const SCR = 'АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЭЮЯ0123456789#$%&@*+=?<>/';
+const scr = (seed) => SCR[Math.floor(rnd(seed) * SCR.length) % SCR.length];
+
+function glyphs(c, L) {
+  const key = [fontOf(c), c.ls || 0, c.align || 'center', L.tw, L.th, ...L.lines].join('|');
+  const hit = gcache.get(key);
+  if (hit) return hit;
+  const m = measure();
+  m.font = fontOf(c);
+  if ('letterSpacing' in m) m.letterSpacing = `${c.ls || 0}px`;
+  const list = [];
+  const wlen = [];
+  let gi = 0, wi = 0, ln = 0;
+  L.lines.forEach((line, n) => {
+    const lw = L.widths[n];
+    const x0 = c.align === 'left' ? -L.tw / 2 : c.align === 'right' ? L.tw / 2 - lw : -lw / 2;
+    const y = -L.th / 2 + L.lhp * (n + 0.5);
+    let pre = '', ws = -1;
+    const close = () => {
+      if (ws < 0) return;
+      const a = list[ws].x, b = list[list.length - 1].x + list[list.length - 1].w;
+      for (let j = ws; j < list.length; j++) list[j].wc = (a + b) / 2;
+      wlen.push(list.length - ws);
+      wi++; ws = -1;
+    };
+    let had = false;
+    for (const s of splitG(line)) {
+      const x = x0 + (pre ? m.measureText(pre).width : 0);
+      pre += s;
+      if (!s.trim()) { close(); continue; }
+      if (ws < 0) ws = list.length;
+      list.push({ s, x, w: x0 + m.measureText(pre).width - x, y, c: 0, wc: 0, lc: x0 + lw / 2, i: gi++, wi, ln });
+      list[list.length - 1].c = list[list.length - 1].x + list[list.length - 1].w / 2;
+      had = true;
+    }
+    close();
+    if (had) ln++;
+  });
+  const out = { list, n: gi, nW: wi, nL: ln, wlen };
+  if (gcache.size > 300) gcache.clear();
+  gcache.set(key, out);
+  return out;
+}
+
+function unitOf(G, g, by) {
+  if (by === 'word') return [g.wi, G.nW, g.wc, g.y];
+  if (by === 'line') return [g.ln, G.nL, g.lc, g.y];
+  if (by === 'all') return [0, 1, 0, 0];
+  return [g.i, G.n, g.c, g.y];
+}
+
+function stag(n, i, t, dur, k) {
+  if (n <= 1) return clamp01(t / dur);
+  const ud = dur / (1 + (n - 1) * k);
+  return clamp01((t - i * k * ud) / ud);
+}
+
+const TFX = {
+  fade: (s, q) => { s.op *= easeOut(q); },
+  rise: (s, q, z) => { const e = easeOut(q); s.dy += (1 - e) * z * 0.8; s.op *= Math.min(1, e * 1.5); },
+  drop: (s, q, z) => { s.dy -= (1 - bounce(q)) * z * 1.4; s.op *= Math.min(1, q * 4); },
+  pop: (s, q) => { s.s *= Math.max(0.001, back(q)); s.op *= Math.min(1, q * 3); },
+  spring: (s, q, z) => { s.dy += (1 - elastic(q)) * z * 0.9; s.op *= Math.min(1, q * 3); },
+  zoom: (s, q, z) => { const e = easeOut(q); s.s *= 1 + (1 - e) * 2.4; s.op *= e; s.blur += (1 - e) * z * 0.06; },
+  blur: (s, q, z) => { const e = easeOut(q); s.blur += (1 - e) * z * 0.28; s.op *= e; },
+  flip: (s, q) => { s.sy *= Math.max(0.02, Math.min(1.25, back(q))); s.op *= Math.min(1, q * 3); },
+  spin: (s, q) => { const e = easeOut(q); s.r -= (1 - e) * 240; s.s *= Math.max(0.02, e); s.op *= e; },
+  slide: (s, q, z) => { const e = easeOut(q); s.dx -= (1 - e) * z * 1.5; s.op *= e; },
+  spread: (s, q, z, f, px) => { const e = easeInOut(q); s.dx += px * (1 - e) * 1.4; s.op *= Math.min(1, q * 2); s.blur += (1 - e) * z * 0.05; },
+  type: (s, q) => { if (q <= 0) s.op = 0; },
+  scramble: (s, q, z, f, px, seed) => { if (q <= 0) s.op = 0; else if (q < 1) { s.ch = scr(seed * 31 + f); s.op *= 0.55 + 0.45 * q; } },
+  glitch: (s, q, z, f, px, seed) => {
+    if (q <= 0) { s.op = 0; return; }
+    if (q >= 1) return;
+    const a = 1 - q;
+    s.dx += (rnd(seed * 7 + f) - 0.5) * z * 0.9 * a;
+    s.dy += (rnd(seed * 3 + f) - 0.5) * z * 0.2 * a;
+    s.rgb = Math.max(s.rgb, z * 0.09 * a);
+    if (rnd(seed * 13 + f) < 0.45 * a) s.ch = scr(seed + f);
+    if (rnd(seed + f * 3) < 0.3 * a) s.op *= 0.15;
+  },
+  mask: (s, q, z, f, px, seed, L) => { const e = easeOut(q); s.dy += (1 - e) * Math.max(L.lhp, z * 1.3); s.clip = true; },
+};
+
+const TLOOP = {
+  wave: (s, ph, z, f, i) => { s.dy -= Math.sin(ph - i * 0.55) * z * 0.13; },
+  bounce: (s, ph, z, f, i) => { s.dy -= Math.max(0, Math.sin(ph - i * 0.5)) ** 2 * z * 0.3; },
+  jiggle: (s, ph, z, f, i) => { const g = Math.floor(f / 2); s.dx += (rnd(i * 7 + g) - 0.5) * z * 0.05; s.dy += (rnd(i * 11 + g) - 0.5) * z * 0.05; s.r += (rnd(i * 3 + g) - 0.5) * 9; },
+  swing: (s, ph, z, f, i) => { s.r += Math.sin(ph - i * 0.5) * 12; },
+  pulse: (s, ph, z, f, i) => { s.s *= 1 + 0.18 * Math.max(0, Math.sin(ph - i * 0.45)) ** 3; },
+  rainbow: (s, ph, z, f, i) => { s.color = `hsl(${Math.round(((ph / (2 * PI)) * 360 + i * 30) % 360)},95%,62%)`; },
+  flicker: (s, ph, z, f, i) => { const g = Math.floor(f / 2); if (rnd(i * 17 + g) > 0.9) s.op *= 0.18; },
+  glitch: (s, ph, z, f, i) => {
+    const g = Math.floor(f / 2);
+    if (rnd(g * 3.7) < 0.3 && rnd(i * 5 + g) < 0.5) { s.dx += (rnd(i + g) - 0.5) * z * 0.3; s.rgb = Math.max(s.rgb, z * 0.06); if (rnd(i * 9 + g) < 0.2) s.ch = scr(i + g); }
+  },
+  shine: (s, ph, z, f, i, n) => { const pos = ((ph / (2 * PI)) % 1) * (n + 6) - 3; s.hi = Math.max(s.hi, 1 - Math.abs(i - pos) / 2.2); },
+};
+
+export function textDurs(c) {
+  const D = c.dur || 1;
+  let di = c.textIn?.type && TEXT_IN[c.textIn.type] ? Math.max(0.05, c.textIn.dur || 1) : 0;
+  let dout = c.textOut?.type && TEXT_OUT[c.textOut.type] ? Math.max(0.05, c.textOut.dur || 1) : 0;
+  if (di + dout > D) { const k = D / (di + dout); di *= k; dout *= k; }
+  return { di, dout, D };
+}
+
+const NUM = /\d+(?:([ \u00a0\u202f.,])\d{3})*(?:([.,])\d+)?/;
+export function countUp(text, q) {
+  const m = NUM.exec(text);
+  if (!m) return text;
+  const raw = m[0], gsep = m[1] || '', dsep = m[2] || '';
+  const cut = dsep ? raw.lastIndexOf(dsep) : -1;
+  const ip = cut >= 0 ? raw.slice(0, cut) : raw, fp = cut >= 0 ? raw.slice(cut + 1) : '';
+  const target = parseFloat(`${ip.replace(/\D/g, '')}${fp ? `.${fp}` : ''}`);
+  if (!Number.isFinite(target)) return text;
+  const [a, b] = (target * easeOut(clamp01(q))).toFixed(fp.length).split('.');
+  const int = gsep ? a.replace(/\B(?=(\d{3})+(?!\d))/g, gsep) : a;
+  return text.slice(0, m.index) + int + (fp ? dsep + b : '') + text.slice(m.index + raw.length);
+}
+
+function textForFrame(c, u) {
+  if (c.textIn?.type !== 'count' || u == null) return c;
+  const { di } = textDurs(c);
+  return u < di ? { ...c, text: countUp(String(c.text ?? ''), u / di) } : c;
+}
+
+function textAnim(c, u) {
+  if (u == null) return null;
+  const { di, dout, D } = textDurs(c);
+  const ti = di && u < di && c.textIn.type !== 'count' ? c.textIn : null;
+  const to = dout && u > D - dout ? c.textOut : null;
+  const tl = c.textLoop?.type && TEXT_LOOP[c.textLoop.type] ? c.textLoop : null;
+  if (!ti && !to && !tl) return null;
+  let plate = 1;
+  if (ti && ti.type !== 'type') plate *= easeOut(clamp01(u / Math.max(0.12, di * 0.3)));
+  if (to && to.type !== 'type') plate *= easeOut(clamp01((D - u) / Math.max(0.12, dout * 0.3)));
+  return { ti, to, tl, di, dout, D, plate };
+}
+
+function textFill(ctx, c, L) {
+  if (!c.color2) return c.color || '#ffffff';
+  const g = ctx.createLinearGradient(0, -L.th / 2, 0, L.th / 2);
+  g.addColorStop(0, c.color || '#ffffff'); g.addColorStop(1, c.color2);
+  return g;
+}
+
+function paintText(ctx, c, txt, x, y, fill, ks) {
+  ctx.save();
+  if (c.glow) { ctx.shadowColor = c.shadowColor || '#ffffff'; ctx.shadowBlur = c.glow * ks; }
+  else if (c.shadow) { ctx.shadowColor = c.shadowColor || 'rgba(0,0,0,0.55)'; ctx.shadowBlur = c.size * 0.14 * ks; ctx.shadowOffsetY = c.size * 0.05 * ks; }
+  if (c.stroke && c.strokeW) { ctx.lineJoin = 'round'; ctx.lineWidth = c.strokeW * 2; ctx.strokeStyle = c.stroke; ctx.strokeText(txt, x, y); ctx.shadowColor = 'rgba(0,0,0,0)'; }
+  ctx.fillStyle = fill;
+  ctx.fillText(txt, x, y);
+  if (c.glow) { ctx.shadowBlur = c.glow * ks * 0.5; ctx.fillText(txt, x, y); }
+  ctx.restore();
+}
+
+function drawGlyphs(ctx, c, L, ks, u, A, fill) {
+  const G = glyphs(c, L);
+  if (!G.n) return;
+  const z = c.size || 40, f = Math.floor(u * 24);
+  const base = ctx.filter && ctx.filter !== 'none' ? ctx.filter : '';
+  const layers = [];
+  const add = (spec, meta, t, dur, out) => {
+    const m = meta[spec.type];
+    if (!m) return;
+    const fn = TFX[m.fx || spec.type];
+    if (fn) layers.push({ kind: 'anim', fn, by: spec.by || m.by || 'letter', k: m.k ?? (spec.by === 'word' || m.by === 'word' ? 0.45 : 0.3), t, dur, rev: out && !m.fwd, type: spec.type });
+  };
+  if (A.ti) add(A.ti, TEXT_IN, u, A.di, false);
+  if (A.to) add(A.to, TEXT_OUT, A.D - u, A.dout, true);
+  let kar = -1;
+  if (A.tl) {
+    const per = Math.max(0.1, A.tl.period || 1.6);
+    if (A.tl.type === 'karaoke') {
+      const total = G.wlen.reduce((a, b) => a + b + 1, 0);
+      let acc = 0;
+      const at = clamp01(u / Math.max(0.1, A.D)) * total;
+      kar = G.wlen.findIndex((w) => { acc += w + 1; return at < acc; });
+      if (kar < 0) kar = G.nW - 1;
+    } else {
+      const fn = TLOOP[A.tl.type];
+      if (fn) layers.push({ kind: 'loop', fn, by: A.tl.by || TEXT_LOOP[A.tl.type]?.by || 'letter', ph: (u / per) * PI * 2 });
+    }
+  }
+  const hl = c.hl || '#FFD400';
+  let cur = null;
+  for (const g of G.list) {
+    const st = { op: 1, blur: 0, color: null, ch: null, rgb: 0, hi: 0, clip: false };
+    const xf = [];
+    for (const Ly of layers) {
+      const [idx, n, px, py] = unitOf(G, g, Ly.by);
+      const s = { dx: 0, dy: 0, s: 1, sy: 1, r: 0, op: 1, blur: 0, color: null, ch: null, rgb: 0, hi: 0, clip: false };
+      if (Ly.kind === 'anim') {
+        const i2 = Ly.rev ? n - 1 - idx : idx;
+        const q = stag(n, i2, Ly.t, Ly.dur, Ly.k);
+        Ly.fn(s, q, z, f, px, g.i + 1, L);
+        if (Ly.type === 'type' && s.op > 0 && (!cur || g.i > cur.i)) cur = g;
+      } else Ly.fn(s, Ly.ph, z, f, idx, n);
+      st.op *= s.op; st.blur += s.blur; st.rgb = Math.max(st.rgb, s.rgb); st.hi = Math.max(st.hi, s.hi); st.clip ||= s.clip;
+      if (s.color) st.color = s.color;
+      if (s.ch) st.ch = s.ch;
+      if (s.dx || s.dy || s.s !== 1 || s.sy !== 1 || s.r) xf.push({ px, py, dx: s.dx, dy: s.dy, s: s.s, sy: s.sy, r: s.r });
+    }
+    if (kar >= 0) {
+      if (g.wi === kar) { st.color = hl; xf.push({ px: g.wc, py: g.y, dx: 0, dy: -z * 0.04, s: 1.1, sy: 1, r: 0 }); }
+    }
+    if (st.op <= 0.003) continue;
+    ctx.save();
+    ctx.globalAlpha *= Math.min(1, st.op);
+    if (st.clip) { const hh = Math.max(L.lhp, z * 1.3); ctx.beginPath(); ctx.rect(-L.tw / 2 - z * 3, g.y - hh / 2, L.tw + z * 6, hh); ctx.clip(); }
+    for (const T of xf) {
+      ctx.translate(T.px + T.dx, T.py + T.dy);
+      if (T.r) ctx.rotate((T.r * PI) / 180);
+      if (T.s !== 1 || T.sy !== 1) ctx.scale(T.s, T.s * T.sy);
+      ctx.translate(-T.px, -T.py);
+    }
+    if (st.blur > 0.05) ctx.filter = `${base} blur(${(st.blur * ks).toFixed(2)}px)`.trim();
+    const ch = st.ch || g.s;
+    if (st.rgb > 0.3) {
+      ctx.save(); ctx.globalAlpha *= 0.85;
+      ctx.fillStyle = '#ff2a6d'; ctx.fillText(ch, g.x - st.rgb, g.y);
+      ctx.fillStyle = '#19e6ff'; ctx.fillText(ch, g.x + st.rgb, g.y);
+      ctx.restore();
+    }
+    paintText(ctx, c, ch, g.x, g.y, st.color || fill, ks);
+    if (st.hi > 0.01) { ctx.save(); ctx.globalAlpha *= Math.min(1, st.hi) * 0.85; ctx.fillStyle = '#ffffff'; ctx.fillText(ch, g.x, g.y); ctx.restore(); }
+    ctx.restore();
+  }
+  const typing = layers.find((l) => l.kind === 'anim' && l.type === 'type');
+  if (typing) {
+    const at = cur ? { x: cur.x + cur.w + z * 0.05, y: cur.y } : (() => { const g0 = G.list[0]; return { x: g0.x, y: g0.y }; })();
+    const done = cur && cur.i === G.n - 1;
+    if (!done || Math.floor(u * 2.6) % 2 === 0) {
+      ctx.save();
+      ctx.fillStyle = typeof fill === 'string' ? fill : (c.color || '#ffffff');
+      ctx.fillRect(at.x, at.y - z * 0.45, Math.max(1.5, z * 0.07), z * 0.9);
+      ctx.restore();
+    }
+  }
+}
+
+function drawText(ctx, c, L, frac, ks, u) {
   ctx.font = fontOf(c);
   if ('letterSpacing' in ctx) ctx.letterSpacing = `${c.ls || 0}px`;
   ctx.textBaseline = 'middle';
-  if (c.bgOn) {
+  const A = textAnim(c, u);
+  if (c.bgOn && (!A || A.plate > 0.002)) {
+    ctx.save();
+    if (A) ctx.globalAlpha *= A.plate;
     ctx.fillStyle = c.bgColor || '#0B7CFC';
     ctx.beginPath();
     if (ctx.roundRect) ctx.roundRect(-L.w / 2, -L.h / 2, L.w, L.h, Math.min(c.bgRadius ?? 12, L.h / 2)); else ctx.rect(-L.w / 2, -L.h / 2, L.w, L.h);
     ctx.fill();
+    ctx.restore();
+  }
+  const fill = textFill(ctx, c, L);
+  if (A) {
+    ctx.textAlign = 'left';
+    drawGlyphs(ctx, c, L, ks, u, A, fill);
+    return;
   }
   let left = frac < 1 ? Math.round(L.lines.join('').length * frac) : Infinity;
   ctx.textAlign = c.align || 'center';
@@ -282,15 +550,7 @@ function drawText(ctx, c, L, frac, ks) {
     let txt = line;
     if (left !== Infinity) { txt = line.slice(0, Math.max(0, left)); left -= line.length; }
     if (!txt) return;
-    const y = -L.th / 2 + L.lhp * (i + 0.5);
-    ctx.save();
-    if (c.glow) { ctx.shadowColor = c.shadowColor || '#ffffff'; ctx.shadowBlur = c.glow * ks; }
-    else if (c.shadow) { ctx.shadowColor = c.shadowColor || 'rgba(0,0,0,0.55)'; ctx.shadowBlur = c.size * 0.14 * ks; ctx.shadowOffsetY = c.size * 0.05 * ks; }
-    if (c.stroke && c.strokeW) { ctx.lineJoin = 'round'; ctx.lineWidth = c.strokeW * 2; ctx.strokeStyle = c.stroke; ctx.strokeText(txt, x, y); ctx.shadowColor = 'rgba(0,0,0,0)'; }
-    ctx.fillStyle = c.color || '#ffffff';
-    ctx.fillText(txt, x, y);
-    if (c.glow) { ctx.shadowBlur = c.glow * ks * 0.5; ctx.fillText(txt, x, y); }
-    ctx.restore();
+    paintText(ctx, c, txt, x, -L.th / 2 + L.lhp * (i + 0.5), fill, ks);
   });
 }
 
@@ -461,7 +721,7 @@ export function drawClip(ctx, P, c, u, env, extra = {}) {
 
 function drawBody(ctx, c, src, w, h, X, ks) {
   if (c.type === 'video' || c.type === 'image') drawMedia(ctx, src, c, w, h);
-  else if (c.type === 'text') drawText(ctx, c, textLayout(c), X.frac, ks);
+  else if (c.type === 'text') { const t = textForFrame(c, X.u); drawText(ctx, t, textLayout(t), X.frac, ks, X.u); }
   else if (c.type === 'shape') drawShape(ctx, c, w, h, ks);
 }
 

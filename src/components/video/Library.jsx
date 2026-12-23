@@ -1,5 +1,5 @@
 // Если крадёте, то крадите ради реально хороших людей
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight, AudioLines, Bot, Film, Image, LayoutTemplate, Music, Palette, Play, Plus, ScreenShare, Shapes, SlidersHorizontal, Sparkles, Square, Trash2, Type, Upload, Wand2,
 } from 'lucide-react';
@@ -8,8 +8,10 @@ import { FILTERS, FX, SHAPE_PRESETS, TEXT_PRESETS, TRANSITIONS } from '../../lib
 import { TITLES } from '../../lib/video/titles.js';
 import { SFX_LIST, playSfx, stopSfx } from '../../lib/video/sfx.js';
 import { LOGOS, libraryDelete, libraryList, logoMedia } from '../../lib/video/media.js';
+import { textPresetScene, titleScene, transScene } from '../../lib/video/minis.js';
 import Recorder from './Recorder.jsx';
 import AiPanel from './AiPanel.jsx';
+import Tile from './Tile.jsx';
 
 const TABS = [
   { key: 'media', label: 'Медиа', icon: Film },
@@ -132,6 +134,63 @@ function SoundsTab({ ed }) {
   );
 }
 
+function TextTab({ ed }) {
+  const anim = useMemo(() => TEXT_PRESETS.filter((t) => t.anim).map((t) => ({ t, scene: textPresetScene(t) })), []);
+  return (
+    <>
+      <p className="muted small">Нажмите или перетащите на таймлайн. Текст меняется справа.</p>
+      <div className="ve-grid2">
+        {TEXT_PRESETS.filter((t) => !t.anim).map((t) => (
+          <button key={t.key} className="ve-tpl" {...drag({ kind: 'text', key: t.key })} onClick={() => ed.actions.addText(t.key)}>
+            <span style={{
+              fontFamily: t.o.font, fontWeight: t.o.bold ? 700 : 400, fontStyle: t.o.italic ? 'italic' : 'normal',
+              color: t.o.color === 'rgba(0,0,0,0)' ? 'transparent' : t.o.color, WebkitTextStroke: t.o.strokeW ? `1px ${t.o.stroke}` : undefined,
+              background: t.o.bgOn ? t.o.bgColor : 'transparent', padding: t.o.bgOn ? '2px 6px' : 0, borderRadius: 4,
+              textShadow: t.o.glow ? `0 0 8px ${t.o.shadowColor}` : undefined, letterSpacing: t.o.ls ? 1 : 0,
+            }}>{t.label}</span>
+          </button>
+        ))}
+      </div>
+      <h4>Анимированный текст</h4>
+      <p className="muted small">Наведите, чтобы посмотреть. Анимацию букв потом можно сменить во вкладке «Анимация» справа.</p>
+      <div className="ve-atiles two">
+        {anim.map(({ t, scene }) => (
+          <Tile key={t.key} scene={scene} label={t.label} res={[256, 144]} drag={drag({ kind: 'text', key: t.key })} onPick={() => ed.actions.addText(t.key, undefined, true)} />
+        ))}
+      </div>
+    </>
+  );
+}
+
+function TitlesTab({ ed }) {
+  const list = useMemo(() => TITLES.map((t) => ({ t, scene: titleScene(t) })), []);
+  return (
+    <>
+      <p className="muted small">Готовые анимированные титры из нескольких слоёв. Наведите, чтобы посмотреть. Тексты потом меняются по клику.</p>
+      <div className="ve-atiles two">
+        {list.map(({ t, scene }) => (
+          <Tile key={t.key} scene={scene} label={t.label} res={[256, 144]} badge={`${t.dur} с`} drag={drag({ kind: 'title', key: t.key })} onPick={() => ed.actions.addTitle(t.key, undefined, true)} />
+        ))}
+      </div>
+    </>
+  );
+}
+
+function TransTab({ ed }) {
+  const list = useMemo(() => Object.entries(TRANSITIONS).map(([k, l]) => ({ k, l, scene: transScene(k, 0.8) })), []);
+  const cur = ed.sel1?.trans?.type;
+  return (
+    <>
+      <p className="muted small">Выберите клип и нажмите переход или перетащите его на клип. Переход встаёт в начало клипа. Наведите, чтобы посмотреть.</p>
+      <div className="ve-atiles two">
+        {list.map(({ k, l, scene }) => (
+          <Tile key={k} scene={scene} label={l} res={[256, 144]} on={cur === k} drag={drag({ kind: 'transition', key: k })} onPick={() => ed.actions.applyTransition(k, undefined, true)} />
+        ))}
+      </div>
+    </>
+  );
+}
+
 export default function Library({ ed }) {
   const tab = ed.tab;
   return (
@@ -143,47 +202,11 @@ export default function Library({ ed }) {
       </nav>
       <div className="ve-lib-body">
         {tab === 'media' && <MediaTab ed={ed} />}
-        {tab === 'text' && (
-          <>
-            <p className="muted small">Нажмите или перетащите на таймлайн. Текст меняется справа.</p>
-            <div className="ve-grid2">
-              {TEXT_PRESETS.map((t) => (
-                <button key={t.key} className="ve-tpl" {...drag({ kind: 'text', key: t.key })} onClick={() => ed.actions.addText(t.key)}>
-                  <span style={{
-                    fontFamily: t.o.font, fontWeight: t.o.bold ? 700 : 400, fontStyle: t.o.italic ? 'italic' : 'normal',
-                    color: t.o.color === 'rgba(0,0,0,0)' ? 'transparent' : t.o.color, WebkitTextStroke: t.o.strokeW ? `1px ${t.o.stroke}` : undefined,
-                    background: t.o.bgOn ? t.o.bgColor : 'transparent', padding: t.o.bgOn ? '2px 6px' : 0, borderRadius: 4,
-                    textShadow: t.o.glow ? `0 0 8px ${t.o.shadowColor}` : undefined, letterSpacing: t.o.ls ? 1 : 0,
-                  }}>{t.label}</span>
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-        {tab === 'titles' && (
-          <>
-            <p className="muted small">Готовые анимированные титры из нескольких слоёв. Тексты потом меняются по клику.</p>
-            {TITLES.map((t) => (
-              <button key={t.key} className="ve-title-tpl" {...drag({ kind: 'title', key: t.key })} onClick={() => ed.actions.addTitle(t.key)}>
-                <LayoutTemplate size={16} /><span className="grow">{t.label}</span><span className="muted small">{t.dur} с</span>
-              </button>
-            ))}
-          </>
-        )}
+        {tab === 'text' && <TextTab ed={ed} />}
+        {tab === 'titles' && <TitlesTab ed={ed} />}
         {tab === 'sounds' && <SoundsTab ed={ed} />}
         {tab === 'ai' && <AiPanel ed={ed} />}
-        {tab === 'trans' && (
-          <>
-            <p className="muted small">Выберите клип и нажмите переход или перетащите его на клип. Переход встаёт в начало клипа.</p>
-            <div className="ve-grid2">
-              {Object.entries(TRANSITIONS).map(([k, l]) => (
-                <button key={k} className={`ve-tr ${k}`} {...drag({ kind: 'transition', key: k })} onClick={() => ed.actions.applyTransition(k)}>
-                  <span className="ve-trsw"><i /><b /></span><span>{l}</span>
-                </button>
-              ))}
-            </div>
-          </>
-        )}
+        {tab === 'trans' && <TransTab ed={ed} />}
         {tab === 'fx' && (
           <>
             <button className="ve-title-tpl" {...drag({ kind: 'adjust' })} onClick={() => ed.actions.addAdjust()}>
