@@ -15,6 +15,7 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
+          if (id.includes('vite/preload-helper')) return 'vendor';
           if (!id.includes('node_modules')) return undefined;
           if (/three|skinview/.test(id)) return 'vendor-3d';
           if (/konva/.test(id)) return 'vendor-canvas';
